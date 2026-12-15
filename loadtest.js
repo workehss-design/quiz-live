@@ -52,7 +52,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const p = { id: 'lt' + i + Math.random().toString(36).slice(2, 7), msgs: 0, seen: new Set(), ansMs: null };
     players.push(p);
     await listen(p);
-    const r = await post('/api/join', { id: p.id, name: 'ทดสอบ' + (i + 1) });
+    const r = await post('/api/join', { id: p.id, name: 'ทดสอบ' + (i + 1), av: { c: i % 10, b: i % 6, e: i % 6, m: (i >> 1) % 6, h: i % 8, a: i % 5 } });
     joinMs.push(r.ms);
   }));
   console.log(`เข้าร่วมครบใน ${Date.now() - t0} ms (ช้าสุด ${Math.max(...joinMs)} ms)`);

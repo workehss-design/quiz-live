@@ -31,6 +31,14 @@ function cleanQuiz(q) {
   };
 }
 
+// ---------- ตัวละคร ----------
+const AV_N = { c: 10, b: 6, e: 6, m: 6, h: 8, a: 5 };
+function cleanAv(a) {
+  const o = {};
+  for (const k in AV_N) { const v = Math.floor(+((a || {})[k])); o[k] = v >= 0 && v < AV_N[k] ? v : Math.floor(Math.random() * AV_N[k]); }
+  return o;
+}
+
 // ---------- สถานะเกม ----------
 // phase: lobby | ready | answering | reveal | leaderboard | final
 let game = { phase: 'lobby', qi: -1, startAt: 0, endAt: 0, readyAt: 0 };
@@ -64,9 +72,9 @@ function publicState(forScreen) {
     s.q = { q: q.q, choices: q.choices, time: q.time };
   }
   if (game.phase === 'reveal' && reveal) { s.counts = reveal.counts; s.correct = reveal.correct; }
-  if (game.phase === 'leaderboard' || game.phase === 'final') s.board = board;
+  if (forScreen && (game.phase === 'leaderboard' || game.phase === 'final')) s.board = board;
   if (forScreen && game.phase === 'lobby') {
-    s.names = Object.values(players).sort((a, b) => b.joinedAt - a.joinedAt).slice(0, 80).map(p => p.name);
+    s.names = Object.values(players).sort((a, b) => b.joinedAt - a.joinedAt).slice(0, 60).map(p => ({ n: p.name, av: p.av }));
   }
   return s;
 }
@@ -74,7 +82,7 @@ function publicState(forScreen) {
 function personal(id, R) {
   const p = players[id];
   if (!p) return null;
-  const o = { name: p.name, score: p.score, rank: p.rank || 0, streak: p.streak, answered: !!answers[id] };
+  const o = { name: p.name, av: p.av, score: p.score, rank: p.rank || 0, streak: p.streak, answered: !!answers[id] };
   if (game.phase === 'reveal' || game.phase === 'leaderboard' || game.phase === 'final') {
     o.last = p.last;
     if (p.rank > 1) {
@@ -154,13 +162,13 @@ function doReveal() {
 }
 
 function showBoard() {
-  board = ranked().slice(0, 5).map(([id, p]) => ({ name: p.name, score: p.score, rank: p.rank, prev: p.prevRank, streak: p.streak }));
+  board = ranked().map(([id, p]) => ({ name: p.name, av: p.av, score: p.score, rank: p.rank, prev: p.prevRank, streak: p.streak, gain: p.last && p.last.pts || 0 }));
   game.phase = 'leaderboard';
   broadcast();
 }
 function showFinal() {
   clearTimeout(timer);
-  board = ranked().slice(0, 10).map(([id, p]) => ({ name: p.name, score: p.score, rank: p.rank }));
+  board = ranked().map(([id, p]) => ({ name: p.name, av: p.av, score: p.score, rank: p.rank }));
   game.phase = 'final';
   broadcast();
 }
@@ -214,14 +222,20 @@ http.createServer(async (req, res) => {
     let name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 16);
     if (!name) return json(res, 400, { error: 'กรุณาใส่ชื่อ' });
     if (players[d.id]) {
-      if (players[d.id].name !== name && game.phase === 'lobby') players[d.id].name = name;
+      if (players[d.id].name !== name && game.phase === 'lobby') {
+        const taken = new Set(Object.entries(players).filter(([k]) => k !== d.id).map(([, x]) => x.name));
+        if (taken.has(name)) { let n = 2; while (taken.has(`${name} ${n}`)) n++; name = `${name} ${n}`; }
+        players[d.id].name = name;
+      }
+      if (d.av) players[d.id].av = cleanAv(d.av);
+      broadcast();
       broadcast(true);
       return json(res, 200, { ok: true, name: players[d.id].name });
     }
     if (Object.keys(players).length >= MAX_PLAYERS) return json(res, 409, { error: 'ห้องเต็มแล้ว' });
     const taken = new Set(Object.values(players).map(x => x.name));
     if (taken.has(name)) { let n = 2; while (taken.has(`${name} ${n}`)) n++; name = `${name} ${n}`; }
-    players[d.id] = { name, score: 0, streak: 0, rank: 0, prevRank: 0, last: null, joinedAt: Date.now() };
+    players[d.id] = { name, av: cleanAv(d.av), score: 0, streak: 0, rank: 0, prevRank: 0, last: null, joinedAt: Date.now() };
     if (game.phase !== 'lobby') rerank();
     broadcast(true);
     return json(res, 200, { ok: true, name });
@@ -297,12 +311,12 @@ http.createServer(async (req, res) => {
     return json(res, 200, { urls: ips });
   }
 
-  const files = { '/': 'index.html', '/screen': 'screen.html', '/host': 'host.html' };
+  const files = { '/': 'index.html', '/screen': 'screen.html', '/host': 'host.html', '/avatar.js': 'avatar.js' };
   const file = files[p];
   if (!file) { res.writeHead(404); return res.end('not found'); }
   fs.readFile(path.join(PUB, file), (err, buf) => {
     if (err) { res.writeHead(500); return res.end('error'); }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': file.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     res.end(buf);
   });
 }).listen(PORT, () => {
