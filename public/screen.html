@@ -76,6 +76,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
   <section class="v ready" id="vReady" hidden>
     <div class="qhead"><span class="qnum" id="rNum"></span><span class="mut">เตรียมตัว…</span></div>
     <div class="qtext" id="rText"></div>
+    <img class="qimg" id="rImg" alt="" hidden style="max-height:40vh;align-self:center;width:auto;max-width:100%">
     <div class="rbar"><i id="rBar"></i></div>
   </section>
 
@@ -84,14 +85,38 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
     <div class="qtext" id="aText"></div>
     <div class="mid">
       <div class="clock" id="clock"><b id="aTime">20</b></div>
+      <img class="qimg" id="aImg" alt="" hidden>
       <div class="ansd"><b id="aCount">0</b>ตอบแล้ว <span id="aOf"></span></div>
     </div>
     <div class="choices" id="aChoices"></div>
   </section>
 
+<style>
+.rv{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);gap:clamp(12px,2vw,28px)}
+@media(max-width:760px){.rv{grid-template-columns:1fr 1fr}.rv .mid2{grid-column:1/-1;order:-1}}
+.card{background:#fff;color:#1b0b3d;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:clamp(12px,2vw,26px);gap:6px;min-height:0;box-shadow:0 12px 30px rgba(0,0,0,.18);animation:pop .5s both}
+.card .lb2{font-size:clamp(16px,1.6vw,26px);font-weight:600;color:#6b6585}
+.card .av2{width:clamp(80px,11vw,190px);aspect-ratio:1}.card .av2 svg{width:100%;height:100%;display:block}
+.card .who2{font-size:clamp(22px,2.6vw,44px);font-weight:800;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .sec{font-size:clamp(16px,1.6vw,26px);font-weight:600;color:#6b6585}
+.card .pc{font-size:clamp(56px,8vw,140px);font-weight:800;line-height:1;letter-spacing:-.03em}
+.card .fact2{font-size:clamp(15px,1.4vw,24px);font-weight:600;color:#6b6585;line-height:1.35}
+.mid2{background:rgba(255,255,255,.08);border-radius:28px;padding:clamp(12px,2vw,24px);display:flex;min-height:0}
+.mid2 .bars{padding:0;flex:1}
+.qimg{flex:1;min-width:0;min-height:0;max-height:100%;width:100%;object-fit:contain;border-radius:22px;background:#fff;align-self:stretch}
+.mid .qimg{max-width:min(56vw,900px);max-height:34vh}
+.mid2.pic{padding:0;background:#fff;overflow:hidden}.mid2.pic .qimg{border-radius:0}
+.ch .cnt{font-weight:800;font-size:1.1em;min-width:1.5em;text-align:right}
+.ch.right{box-shadow:0 0 0 5px #fff,inset 0 -8px rgba(0,0,0,.22)}
+.ch .tick{width:1.4em;height:1.4em;border-radius:12px;background:#fff;color:#1b0b3d;display:grid;place-items:center;font-weight:800;flex:none}
+</style>
   <section class="v" id="vReveal" hidden>
-    <div class="qtext" id="vText" style="font-size:clamp(22px,2.8vw,42px)"></div>
-    <div class="bars" id="bars"></div>
+    <div class="qhead"><span class="qnum" id="vNum"></span><div class="qtext" id="vText" style="flex:1;font-size:clamp(22px,2.8vw,44px);padding:clamp(10px,1.4vw,18px) 24px"></div></div>
+    <div class="rv">
+      <div class="card" id="fastCard"></div>
+      <div class="mid2"><div class="bars" id="bars"></div><img class="qimg" id="vImg" alt="" hidden></div>
+      <div class="card" id="pctCard" style="animation-delay:.15s"></div>
+    </div>
     <div class="choices" id="vChoices"></div>
   </section>
 
@@ -208,13 +233,13 @@ function render(s){
     $('lNames').innerHTML=(s.names||[]).map(n=>`<span>${Avatar.svg(n.av,40)}${esc(n.n)}</span>`).join('');
   }
   else if(s.phase==='ready'){
-    show('vReady');$('rNum').textContent=`ข้อ ${s.qi+1} / ${s.total}`;$('rText').textContent=s.q.q;
+    show('vReady');$('rNum').textContent=`ข้อ ${s.qi+1} / ${s.total}`;$('rText').textContent=s.q.q;{const im=$('rImg');im.hidden=!s.q.img;if(s.q.img)im.src=s.q.img;else im.removeAttribute('src')}
     if(fresh)sfx.gong();
     const loop=()=>{const p=Math.max(0,(s.startAt-now())/(s.startAt-s.readyAt));$('rBar').style.width=(p*100)+'%';if(p>0)raf=requestAnimationFrame(loop)};loop();
   }
   else if(s.phase==='answering'){
     show('vAns');
-    if(fresh){$('aNum').textContent=`ข้อ ${s.qi+1} / ${s.total}`;$('aTitle').textContent=s.title;$('aText').textContent=s.q.q;$('aChoices').innerHTML=choicesHTML(s.q,null);lastSec=-1}
+    if(fresh){$('aNum').textContent=`ข้อ ${s.qi+1} / ${s.total}`;$('aTitle').textContent=s.title;$('aText').textContent=s.q.q;$('aChoices').innerHTML=choicesHTML(s.q,null);lastSec=-1;const im=$('aImg');im.hidden=!s.q.img;if(s.q.img)im.src=s.q.img;else im.removeAttribute('src')}
     $('aCount').textContent=s.answered;$('aOf').textContent=`/ ${s.count}`;
     const T=s.endAt-s.startAt;
     const loop=()=>{const left=Math.max(0,s.endAt-now());const sec=Math.ceil(left/1000);
@@ -225,7 +250,15 @@ function render(s){
   else if(s.phase==='reveal'){
     show('vReveal');
     if(fresh){
-      $('vText').textContent=s.q.q;$('vChoices').innerHTML=choicesHTML(s.q,s.correct);
+      $('vNum').textContent=`ข้อ ${s.qi+1}`;$('vText').textContent=s.q.q;
+      {const im=$('vImg'),has=!!s.q.img;im.hidden=!has;$('bars').style.display=has?'none':'';im.parentElement.classList.toggle('pic',has);if(has)im.src=s.q.img;else im.removeAttribute('src')}
+      $('vChoices').innerHTML=s.q.choices.map((c,i)=>c?`<div class="ch c${i} ${i===s.correct?'right':'dim'}">${i===s.correct?'<span class="tick">✓</span>':SH[i]}<span>${esc(c)}</span><b class="cnt" data-n="${s.counts[i]}">0</b></div>`:'').join('');
+      const f=s.fast;$('fastCard').innerHTML=f?`<div class="lb2">นิ้วไวที่สุด ⚡</div><div class="av2">${Avatar.svg(f.av,180)}</div><div class="who2"></div><div class="sec">${(f.t/1000).toFixed(2)} วินาที</div>`:`<div class="lb2">นิ้วไวที่สุด ⚡</div><div style="font-size:clamp(40px,5vw,80px)">🤔</div><div class="sec">ไม่มีใครตอบถูก</div>`;
+      if(f)$('fastCard').querySelector('.who2').textContent=f.name;
+      const pc=s.n?Math.round(s.right/s.n*100):0;
+      $('pctCard').innerHTML=`<div class="lb2">ตอบถูก</div><div class="pc" id="pcN">0%</div><div class="sec">${s.right} จาก ${s.n} คนที่ตอบ</div>${s.fact?'<div class="fact2"></div>':''}`;
+      if(s.fact)$('pctCard').querySelector('.fact2').textContent=s.fact;
+      const t0=performance.now(),roll=()=>{const k=Math.min(1,(performance.now()-t0)/900),e=1-(1-k)**3;$('pcN').textContent=Math.round(pc*e)+'%';document.querySelectorAll('#vChoices .cnt').forEach(b=>b.textContent=Math.round(+b.dataset.n*e));if(k<1)requestAnimationFrame(roll)};roll();
       const max=Math.max(1,...s.counts);
       $('bars').innerHTML=s.counts.map((n,i)=>s.q.choices[i]?`<div class="bar ${i!==s.correct?'dim':''}"><div class="n">${SH[i].replace('fill="#fff"',`fill="${['#e2324d','#1e6fe0','#e0a100','#2c9a20'][i]}"`).replace('<svg','<svg width="36" height="36"')}${n}${i===s.correct?' ✓':''}</div><div class="col" style="background:${COL[i]}" data-h="${n/max*100}"></div></div>`:'<div></div>').join('');
       requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#bars .col').forEach(c=>c.style.height=c.dataset.h+'%')));

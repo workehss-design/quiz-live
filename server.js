@@ -26,7 +26,9 @@ function cleanQuiz(q) {
       q: String(x.q || '').slice(0, 240),
       choices: [0, 1, 2, 3].map(i => String((x.choices || [])[i] || '').slice(0, 90)),
       correct: [0, 1, 2, 3].includes(+x.correct) ? +x.correct : 0,
-      time: Math.max(5, Math.min(120, Math.floor(+x.time || 20)))
+      time: Math.max(5, Math.min(120, Math.floor(+x.time || 20))),
+      fact: String(x.fact || '').slice(0, 160),
+      img: typeof x.img === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x.img) && x.img.length < 1.6e6 ? x.img : ''
     })).filter(x => x.q && x.choices.filter(Boolean).length >= 2)
   };
 }
@@ -70,8 +72,9 @@ function publicState(forScreen) {
   };
   if (q && game.phase !== 'lobby' && game.phase !== 'final') {
     s.q = { q: q.q, choices: q.choices, time: q.time };
+    if (forScreen && q.img) s.q.img = q.img; // รูปส่งเฉพาะจอใหญ่ ไม่ส่งไปมือถือ
   }
-  if (game.phase === 'reveal' && reveal) { s.counts = reveal.counts; s.correct = reveal.correct; }
+  if (game.phase === 'reveal' && reveal) { s.counts = reveal.counts; s.correct = reveal.correct; s.fast = reveal.fast; s.right = reveal.right; s.n = reveal.n; s.fact = reveal.fact; }
   if (forScreen && (game.phase === 'leaderboard' || game.phase === 'final')) s.board = board;
   if (forScreen && game.phase === 'lobby') {
     s.names = Object.values(players).sort((a, b) => b.joinedAt - a.joinedAt).slice(0, 60).map(p => ({ n: p.name, av: p.av }));
@@ -178,9 +181,11 @@ function doReveal() {
   const counts = [0, 0, 0, 0];
   const T = q.time * 1000;
   const row = { qi: game.qi, q: q.q, correct: q.choices[q.correct], res: {} };
+  let fast = null, right = 0, n = 0;
   for (const [id, p] of Object.entries(players)) {
     const a = answers[id];
-    if (a) counts[a.c]++;
+    if (a) { counts[a.c]++; n++; }
+    if (a && a.c === q.correct) { right++; if (!fast || a.t < fast.t) fast = { name: p.name, av: p.av, t: a.t }; }
     if (a && a.c === q.correct) {
       p.streak++;
       const base = Math.round(1000 * (1 - Math.min(1, a.t / T) / 2));
@@ -195,7 +200,7 @@ function doReveal() {
   }
   history[game.qi] = row;
   rerank();
-  reveal = { counts, correct: q.correct };
+  reveal = { counts, correct: q.correct, fast, right, n, fact: q.fact || '' };
   game.phase = 'reveal';
   broadcast();
 }
@@ -305,7 +310,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/quiz' && req.method === 'POST') {
     if (!isHost(req, u)) return json(res, 403, { error: 'รหัสผู้จัดไม่ถูกต้อง' });
     if (game.phase !== 'lobby' && game.phase !== 'final') return json(res, 409, { error: 'แก้คำถามระหว่างเล่นไม่ได้' });
-    const q = cleanQuiz(await body(req, 400000));
+    const q = cleanQuiz(await body(req, 40e6));
     if (!q) return json(res, 400, { error: 'ข้อมูลคำถามไม่ถูกต้อง' });
     quiz = q;
     fs.writeFile(QUIZ_FILE, JSON.stringify(quiz), () => {});

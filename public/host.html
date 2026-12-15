@@ -88,6 +88,7 @@ header a{color:#fff;background:rgba(255,255,255,.15);padding:8px 14px;border-rad
 #saveState{font-size:14px;color:var(--mut)}
 textarea#bulk{width:100%;min-height:140px;font-family:ui-monospace,monospace;font-size:14px}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.imgrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.imgrow img{height:90px;max-width:160px;object-fit:cover;border-radius:10px;border:1.5px solid #e4dff3}.imgrow .btn{display:inline-flex;align-items:center;cursor:pointer}
 </style>
   <div class="card" id="editor" hidden>
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
@@ -152,23 +153,27 @@ function render(){
   $('qs').innerHTML=quiz.questions.map((q,i)=>`<div class="q" data-i="${i}">
     <div class="qtop"><b>${i+1}</b><textarea data-f="q" placeholder="พิมพ์คำถาม" maxlength="240">${esc(q.q)}</textarea></div>
     <div class="opts">${[0,1,2,3].map(j=>`<div class="opt o${j}"><input type="text" data-f="c${j}" value="${esc(q.choices[j]||'')}" placeholder="ตัวเลือก ${j+1}${j>1?' (ไม่ใส่ก็ได้)':''}" maxlength="90"><label><input type="radio" name="ok${i}" data-f="ok" value="${j}" ${q.correct===j?'checked':''}>ถูก</label></div>`).join('')}</div>
+    <input data-f="fact" value="${esc(q.fact||'')}" placeholder="เกร็ดความรู้ตอนเฉลย (ไม่ใส่ก็ได้)" maxlength="160">
+    <div class="imgrow">${q.img?`<img src="${q.img}" alt="รูปประกอบข้อ ${i+1}">`:''}<label class="btn">📷 ${q.img?'เปลี่ยนรูป':'ใส่รูปประกอบ (ไม่ใส่ก็ได้)'}<input type="file" accept="image/*" data-f="img" hidden></label>${q.img?'<button class="btn" type="button" data-a="noimg">ลบรูป</button>':''}</div>
     <div class="qbot"><select data-f="time" aria-label="เวลา">${[5,10,15,20,30,45,60,90,120].map(t=>`<option value="${t}" ${q.time===t?'selected':''}>${t} วินาที</option>`).join('')}</select>
       <span class="sp"></span>
       <button class="ico" data-a="up" type="button" aria-label="เลื่อนขึ้น">↑</button><button class="ico" data-a="down" type="button" aria-label="เลื่อนลง">↓</button>
       <button class="ico" data-a="dup" type="button">ทำสำเนา</button><button class="ico" data-a="del" type="button" style="color:#a3001b">ลบ</button></div>
   </div>`).join('')||'<p style="color:var(--mut)">ยังไม่มีคำถาม กด "+ เพิ่มคำถาม"</p>';
 }
+function shrink(file){return new Promise((ok,bad)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1100/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);ok(c.toDataURL('image/jpeg',.8))};img.onerror=bad;img.src=URL.createObjectURL(file)})}
 function draftSave(){quiz.savedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(quiz))}catch(e){}$('saveState').textContent='มีการแก้ไขที่ยังไม่บันทึก'}
 $('title').addEventListener('input',()=>{quiz.title=$('title').value;draftSave()});
 $('qs').addEventListener('input',e=>{
   const box=e.target.closest('.q');if(!box)return;const q=quiz.questions[+box.dataset.i];const f=e.target.dataset.f;
-  if(f==='q')q.q=e.target.value;else if(f&&f[0]==='c'&&f.length===2)q.choices[+f[1]]=e.target.value;else if(f==='ok')q.correct=+e.target.value;else if(f==='time')q.time=+e.target.value;
+  if(f==='q')q.q=e.target.value;else if(f&&f[0]==='c'&&f.length===2)q.choices[+f[1]]=e.target.value;else if(f==='ok')q.correct=+e.target.value;else if(f==='time')q.time=+e.target.value;else if(f==='fact')q.fact=e.target.value;else if(f==='img'){const file=e.target.files[0];if(!file)return;shrink(file).then(d=>{q.img=d;render();draftSave()}).catch(()=>{$('saveState').textContent='เปิดรูปไม่ได้';$('saveState').className='bad'});return}
   draftSave();
 });
 $('qs').addEventListener('click',e=>{
   const a=e.target.dataset.a;if(!a)return;const i=+e.target.closest('.q').dataset.i;const Q=quiz.questions;
   if(a==='up'&&i>0)[Q[i-1],Q[i]]=[Q[i],Q[i-1]];
   if(a==='down'&&i<Q.length-1)[Q[i+1],Q[i]]=[Q[i],Q[i+1]];
+  if(a==='noimg'){Q[i].img='';render();draftSave();return}
   if(a==='dup')Q.splice(i+1,0,JSON.parse(JSON.stringify(Q[i])));
   if(a==='del'){if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='ยืนยันลบ?';setTimeout(()=>{e.target.dataset.sure='';e.target.textContent='ลบ'},3000);return}Q.splice(i,1)}
   render();draftSave();
@@ -191,7 +196,7 @@ $('bExport').onclick=()=>{
 };
 $('fImport').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.questions))throw 0;quiz={title:d.title||'ควิซ',questions:d.questions.map(q=>({q:String(q.q||''),choices:[0,1,2,3].map(i=>String((q.choices||[])[i]||'')),correct:+q.correct||0,time:+q.time||20}))};render();draftSave();$('saveState').textContent='นำเข้าแล้ว กด "บันทึกขึ้นเซิร์ฟเวอร์"'}
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.questions))throw 0;quiz={title:d.title||'ควิซ',questions:d.questions.map(q=>({q:String(q.q||''),choices:[0,1,2,3].map(i=>String((q.choices||[])[i]||'')),correct:+q.correct||0,time:+q.time||20,fact:String(q.fact||''),img:typeof q.img==='string'?q.img:''}))};render();draftSave();$('saveState').textContent='นำเข้าแล้ว กด "บันทึกขึ้นเซิร์ฟเวอร์"'}
   catch(err){$('saveState').textContent='ไฟล์ไม่ถูกต้อง';$('saveState').className='bad'}
   e.target.value='';
 };
