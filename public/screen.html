@@ -402,9 +402,25 @@ function confetti(){
     if(t-t0<7000)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height)})(t0);
 }
 
+// ---------- กันเซิร์ฟเวอร์หลับ + สำรองคะแนน + กู้เกมอัตโนมัติ ----------
+setInterval(()=>fetch('/healthz',{cache:'no-store'}).catch(()=>{}),4*60*1000);
+const BK='qzBackup';let restoring=false;
+async function backup(){const k=$('cKey').value;if(!k||!S||S.phase==='lobby'&&!S.count)return;
+  try{const r=await fetch('/api/backup',{headers:{'X-Key':k},cache:'no-store'});if(r.ok){const t=await r.text();try{localStorage.setItem(BK,t)}catch(e){}}}catch(e){}}
+setInterval(backup,10000);
+async function maybeRestore(s){
+  const k=$('cKey').value;if(restoring||!k||s.phase!=='lobby')return;
+  let b=null;try{b=JSON.parse(localStorage.getItem(BK)||'null')}catch(e){}
+  if(!b||b.boot===s.boot||!b.players||!b.players.length||Date.now()-b.at>6*3600e3)return;
+  if(b.game.phase==='lobby'&&b.players.every(p=>!p.score))return;
+  restoring=true;$('cMsg').textContent='เซิร์ฟเวอร์เพิ่งรีสตาร์ต กำลังกู้เกมคืน…';
+  try{const r=await fetch('/api/restore',{method:'POST',headers:{'Content-Type':'application/json','X-Key':k},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));
+    $('cMsg').textContent=r.ok?`✓ กู้เกมคืนแล้ว (${d.players} คน) กด "ถัดไป" เพื่อเล่นต่อ`:'';if(r.ok)setTimeout(()=>$('cMsg').textContent='',15000)}catch(e){}
+  setTimeout(()=>restoring=false,20000);
+}
 function connect(){
   const es=new EventSource('/api/events?role=screen');
-  es.onmessage=e=>{try{const d=JSON.parse(e.data);S=d.s;off=S.now-Date.now();render(S)}catch(err){console.error(err)}};
+  es.onmessage=e=>{try{const d=JSON.parse(e.data);S=d.s;off=S.now-Date.now();render(S);maybeRestore(S)}catch(err){console.error(err)}};
   es.onerror=()=>{es.close();setTimeout(connect,2000)};
 }
 connect();

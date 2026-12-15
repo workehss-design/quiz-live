@@ -14,6 +14,7 @@ const READY_MS = 4000;          // โชว์คำถามก่อนให
 const AUTO_REVEAL_MS = 8000;    // เล่นอัตโนมัติ: เฉลยค้างไว้กี่ ms
 const AUTO_BOARD_MS = 9000;     // เล่นอัตโนมัติ: กระดานคะแนนค้างไว้กี่ ms
 const MAX_PLAYERS = 400;
+const BOOT = Math.random().toString(36).slice(2, 10); // เปลี่ยนทุกครั้งที่เซิร์ฟเวอร์เริ่มใหม่
 const TYPES = ['pick', 'tf', 'multi', 'order', 'text', 'slider', 'poll'];
 
 // ---------- ชุดคำถาม ----------
@@ -100,7 +101,7 @@ function pubQ(q, forScreen) {
 function publicState(forScreen) {
   const q = curQ();
   const s = {
-    phase: game.phase, now: Date.now(), title: quiz.title, auto: game.auto,
+    phase: game.phase, now: Date.now(), title: quiz.title, auto: game.auto, boot: BOOT,
     qi: game.qi, total: quiz.questions.length,
     readyAt: game.readyAt, startAt: game.startAt, endAt: game.endAt,
     count: Object.keys(players).length, answered: Object.keys(answers).length
@@ -444,6 +445,35 @@ http.createServer(async (req, res) => {
     }
     return json(res, 200, { ok: true, phase: game.phase, auto: game.auto });
   }
+  // ---- สำรอง/กู้คืนเกม (กันเซิร์ฟเวอร์ฟรีรีสตาร์ตกลางงาน) ----
+  if (p === '/api/backup') {
+    if (!isHost(req, u)) return json(res, 403, { error: 'รหัสผู้จัดไม่ถูกต้อง' });
+    const slim = { title: quiz.title, questions: quiz.questions.map(q => { const c = { ...q }; delete c.img; return c; }) };
+    return json(res, 200, { at: Date.now(), boot: BOOT, quiz: slim, game: { phase: game.phase, qi: game.qi, auto: game.auto },
+      players: Object.entries(players).map(([id, x]) => ({ id, name: x.name, av: x.av, score: x.score, streak: x.streak, card: x.card, joinedAt: x.joinedAt, bot: !!x.bot, skill: x.skill })), history });
+  }
+  if (p === '/api/restore' && req.method === 'POST') {
+    if (!isHost(req, u)) return json(res, 403, { error: 'รหัสผู้จัดไม่ถูกต้อง' });
+    const d = await body(req, 8e6);
+    if (!d || d.boot === BOOT || !Array.isArray(d.players)) return json(res, 409, { error: 'ไม่ต้องกู้คืน' });
+    if (game.phase !== 'lobby' || Object.values(players).some(x => x.score > 0)) return json(res, 409, { error: 'เกมกำลังดำเนินอยู่ ไม่กู้คืนทับ' });
+    const qz = cleanQuiz(d.quiz);
+    if (qz && (/\(ตัวอย่าง\)/.test(quiz.title) || quiz.questions.length !== qz.questions.length)) quiz = qz;
+    for (const b of d.players.slice(0, MAX_PLAYERS)) {
+      if (typeof b.id !== 'string' || b.id.length > 20) continue;
+      const cur = players[b.id];
+      players[b.id] = { name: cur ? cur.name : uniqueName(str(b.name, 16) || 'ผู้เล่น', b.id), av: cleanAv(b.av), score: Math.max(0, Math.floor(+b.score || 0)), streak: Math.max(0, Math.floor(+b.streak || 0)), rank: 0, prevRank: 0, last: null, joinedAt: +b.joinedAt || Date.now(), card: b.card !== false, bot: !!b.bot, skill: +b.skill || .5 };
+    }
+    history = Array.isArray(d.history) ? d.history.slice(0, 100) : [];
+    rerank();
+    const g = d.game || {}, qi = Math.max(-1, Math.min(quiz.questions.length - 1, Math.floor(+g.qi)));
+    game.auto = false;
+    if (g.phase === 'final') showFinal();
+    else if (qi >= 0) { game.qi = qi; showBoard(); } // กลับมาที่กระดานคะแนน แล้วผู้จัดกดข้อต่อไปได้เลย
+    else broadcast();
+    return json(res, 200, { ok: true, players: Object.keys(players).length, qi: game.qi });
+  }
+
   if (p === '/api/results.csv') {
     if (!isHost(req, u)) { res.writeHead(403); return res.end('wrong key'); }
     const head = ['อันดับ', 'ชื่อ', 'คะแนนรวม', 'ตอบถูก (ข้อ)'];

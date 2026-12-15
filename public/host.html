@@ -285,6 +285,7 @@ $('bBulk').onclick=()=>{
 // ---------- ควบคุม ----------
 const PH={lobby:'🟢 ห้องรอ: ผู้เล่นกำลังเข้าร่วม',ready:'📣 กำลังแสดงคำถาม',answering:'⏱ กำลังให้ตอบ',reveal:'✅ เฉลยคำตอบ',leaderboard:'🏅 กระดานคะแนน',final:'🏆 จบเกม'};
 let S=null;
+setInterval(()=>fetch('/healthz',{cache:'no-store'}).catch(()=>{}),4*60*1000);
 function connect(){
   const es=new EventSource('/api/events?role=host');
   es.onmessage=e=>{try{S=JSON.parse(e.data).s;renderCtl()}catch(err){}};
