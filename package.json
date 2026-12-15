@@ -1,0 +1,8 @@
+{
+  "name": "quiz-live",
+  "version": "1.0.0",
+  "description": "Quiz Live - เกมตอบคำถามแบบ realtime",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "loadtest": "node loadtest.js" },
+  "engines": { "node": ">=18" }
+}

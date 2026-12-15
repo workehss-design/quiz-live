@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Quiz Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2b1460;--ink:#fff;--acc:#ffd23f;--a0:#e2324d;--a1:#1e6fe0;--a2:#e0a100;--a3:#2c9a20;--ok:#2c9a20;--no:#e2324d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.4 Kanit,system-ui,sans-serif;overflow:hidden;user-select:none}
+button,input{font:inherit;border:0;border-radius:14px}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column}
+#top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(0,0,0,.25);gap:10px;font-size:15px}
+#top b{color:var(--acc)}
+#nameTag{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+.v[hidden]{display:none}
+h1{margin:0;font-size:38px;line-height:1.1;font-weight:800}
+.mut{opacity:.75}
+.big{background:var(--acc);color:#1b0b3d;font-weight:800;font-size:22px;padding:14px 36px;min-height:56px}
+#nm{width:100%;max-width:320px;font-size:20px;padding:14px;text-align:center;color:#1b0b3d}
+#err{color:#ffb3bf;min-height:1.3em}
+.spin{width:54px;height:54px;border:6px solid rgba(255,255,255,.2);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.qn{font-size:15px;opacity:.8}
+.qt{font-size:22px;font-weight:600;line-height:1.3}
+.tbar{width:100%;height:10px;background:rgba(255,255,255,.2);border-radius:99px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--acc);width:100%}
+</style>
+<div id="app">
+  <div id="top"><span id="nameTag">Quiz Live</span><span>คะแนน <b id="myScore">0</b></span></div>
+
+  <section class="v" id="vJoin">
+    <h1>Quiz Live</h1>
+    <p class="mut">ใส่ชื่อเพื่อเข้าร่วม</p>
+    <input id="nm" maxlength="16" placeholder="ชื่อเล่นของคุณ" autocomplete="off">
+    <button class="big" id="join" type="button">เข้าร่วม</button>
+    <div id="err"></div>
+  </section>
+
+  <section class="v" id="vLobby" hidden>
+    <h1>เข้าร่วมแล้ว!</h1>
+    <p>เห็นชื่อตัวเองบนจอใหญ่ไหม?</p>
+    <div class="spin"></div>
+    <p class="mut" id="lobbyMsg">รอผู้จัดเริ่มเกม…</p>
+  </section>
+
+  <section class="v" id="vReady" hidden>
+    <div class="qn" id="rNum"></div>
+    <div class="qt" id="rText"></div>
+    <div class="tbar"><i id="rBar"></i></div>
+    <p class="mut">เตรียมตัว…</p>
+  </section>
+
+<style>
+#vAns{justify-content:flex-start;padding:12px}
+#aHead{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#aTime{font-size:28px;font-weight:800;color:var(--acc);min-width:2ch}
+#aText{font-size:18px;font-weight:600;text-align:left;flex:1}
+.grid{flex:1;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid button{color:#fff;font-size:19px;font-weight:600;padding:14px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:inset 0 -6px rgba(0,0,0,.25);min-height:96px}
+.grid button:active{transform:translateY(2px);box-shadow:inset 0 -2px rgba(0,0,0,.25)}
+.grid button[hidden]{display:none}
+.grid svg{width:40px;height:40px}
+.c0{background:var(--a0)}.c1{background:var(--a1)}.c2{background:var(--a2)}.c3{background:var(--a3)}
+</style>
+  <section class="v" id="vAns" hidden>
+    <div id="aHead"><div id="aText"></div><div id="aTime"></div></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="v" id="vSent" hidden>
+    <div class="spin"></div>
+    <h1>ส่งคำตอบแล้ว!</h1>
+    <p class="mut" id="sentMsg">รอเพื่อนๆ ตอบ…</p>
+  </section>
+
+<style>
+#vRes.ok{background:var(--ok)}#vRes.no{background:var(--no)}
+.mark{font-size:90px;line-height:1;font-weight:800}
+.pts{font-size:30px;font-weight:800;background:rgba(0,0,0,.25);border-radius:12px;padding:6px 18px}
+.streak{font-size:20px;font-weight:600}
+.pill{background:rgba(0,0,0,.25);border-radius:12px;padding:8px 16px}
+</style>
+  <section class="v" id="vRes" hidden>
+    <div class="mark" id="resMark">✓</div>
+    <h1 id="resTitle">ถูกต้อง!</h1>
+    <div class="streak" id="resStreak"></div>
+    <div class="pts" id="resPts"></div>
+    <div class="pill" id="resRank"></div>
+  </section>
+
+  <section class="v" id="vBoard" hidden>
+    <p class="mut">อันดับของคุณตอนนี้</p>
+    <div class="mark" id="bRank" style="color:var(--acc)">-</div>
+    <div class="pts" id="bScore"></div>
+    <p id="bBehind"></p>
+  </section>
+
+  <section class="v" id="vFinal" hidden>
+    <p class="mut">จบเกม! อันดับสุดท้ายของคุณ</p>
+    <div class="mark" id="fRank" style="color:var(--acc)">-</div>
+    <div class="pts" id="fScore"></div>
+    <p id="fMsg"></p>
+  </section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SHAPES=['<svg viewBox="0 0 40 40"><path d="M20 4 37 34H3z" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 3 37 20 20 37 3 20z" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><rect x="5" y="5" width="30" height="30" fill="#fff"/></svg>'];
+const VIEWS=['vJoin','vLobby','vReady','vAns','vSent','vRes','vBoard','vFinal'];
+function show(v){VIEWS.forEach(k=>$(k).hidden=k!==v)}
+
+let pid='',pname='';
+try{pid=localStorage.getItem('qzPid')||'';pname=localStorage.getItem('qzName')||''}catch(e){}
+if(!pid){pid=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,16);try{localStorage.setItem('qzPid',pid)}catch(e){}}
+$('nm').value=pname;
+
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+let joined=false,es=null,S=null,ME=null,off=0,myAnswerQi=-1,timerRaf=0;
+const now=()=>Date.now()+off;
+
+async function join(){
+  const n=$('nm').value.trim();
+  if(!n){$('err').textContent='กรุณาใส่ชื่อก่อนนะ';return}
+  $('join').disabled=true;$('err').textContent='';
+  try{
+    const r=await post('/api/join',{id:pid,name:n});const d=await r.json();
+    if(!r.ok){$('err').textContent=d.error||'เข้าร่วมไม่สำเร็จ';$('join').disabled=false;return}
+    pname=d.name;try{localStorage.setItem('qzName',n)}catch(e){}
+    joined=true;$('nameTag').textContent=pname;connect();
+  }catch(e){$('err').textContent='เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง'}
+  $('join').disabled=false;
+}
+$('join').onclick=join;
+$('nm').addEventListener('keydown',e=>{if(e.key==='Enter')join()});
+
+function connect(){
+  if(es)es.close();
+  es=new EventSource('/api/events?role=player&id='+encodeURIComponent(pid));
+  es.onmessage=e=>{try{const d=JSON.parse(e.data);S=d.s;ME=d.me;off=S.now-Date.now();render()}catch(err){}};
+  es.onerror=()=>{es.close();es=null;setTimeout(()=>{if(!es){post('/api/join',{id:pid,name:pname}).catch(()=>{});connect()}},2000)};
+}
+
+function render(){
+  if(!joined)return;
+  if(!ME){joined=false;show('vJoin');return}
+  $('myScore').textContent=ME.score;
+  const s=S;
+  cancelAnimationFrame(timerRaf);
+  if(s.phase==='lobby'){show('vLobby');$('lobbyMsg').textContent=`รอผู้จัดเริ่มเกม… (${s.count} คน)`;return}
+  if(s.phase==='ready'){
+    show('vReady');$('rNum').textContent=`ข้อ ${s.qi+1} จาก ${s.total}`;$('rText').textContent=s.q.q;
+    const loop=()=>{const p=Math.max(0,(s.startAt-now())/(s.startAt-s.readyAt));$('rBar').style.width=(p*100)+'%';if(p>0)timerRaf=requestAnimationFrame(loop)};loop();return;
+  }
+  if(s.phase==='answering'){
+    if(ME.answered||myAnswerQi===s.qi){show('vSent');$('sentMsg').textContent=`ตอบแล้ว ${s.answered}/${s.count} คน`;return}
+    show('vAns');$('aText').textContent=s.q.q;
+    $('grid').innerHTML=s.q.choices.map((c,i)=>`<button class="c${i}" data-i="${i}" ${c?'':'hidden'} type="button">${SHAPES[i]}<span></span></button>`).join('');
+    $('grid').querySelectorAll('button').forEach(b=>{b.querySelector('span').textContent=s.q.choices[b.dataset.i];b.onclick=()=>answer(+b.dataset.i)});
+    const loop=()=>{const left=Math.max(0,s.endAt-now());$('aTime').textContent=Math.ceil(left/1000);if(left>0)timerRaf=requestAnimationFrame(loop)};loop();return;
+  }
+  if(s.phase==='reveal'){
+    const L=ME.last||{ok:false,c:-1,pts:0};
+    const v=$('vRes');v.className='v '+(L.ok?'ok':'no');show('vRes');
+    $('resMark').textContent=L.ok?'✓':'✗';
+    $('resTitle').textContent=L.ok?'ถูกต้อง!':L.c<0?'ไม่ทันตอบ':'ผิดจ้า';
+    $('resStreak').textContent=L.ok&&ME.streak>1?`🔥 ถูกติดกัน ${ME.streak} ข้อ`:'';
+    $('resPts').textContent=L.ok?`+${L.pts}`:`คำตอบที่ถูก: ${s.q.choices[s.correct]}`;
+    $('resRank').textContent=`อันดับที่ ${ME.rank} · ${ME.score} คะแนน`;
+    try{navigator.vibrate&&navigator.vibrate(L.ok?[60,40,60]:200)}catch(e){}
+    return;
+  }
+  if(s.phase==='leaderboard'){
+    show('vBoard');$('bRank').textContent='#'+ME.rank;$('bScore').textContent=ME.score+' คะแนน';
+    $('bBehind').textContent=ME.rank===1?'👑 คุณนำอยู่! รักษาไว้นะ':ME.behind?`ตามหลัง ${ME.behind.name} อยู่ ${ME.behind.gap} คะแนน`:'';
+    return;
+  }
+  if(s.phase==='final'){
+    show('vFinal');$('fRank').textContent='#'+ME.rank;$('fScore').textContent=ME.score+' คะแนน';
+    $('fMsg').textContent=ME.rank<=3?'🏆 ขึ้นโพเดียม! ดูจอใหญ่เลย':`จาก ${s.count} คน ขอบคุณที่ร่วมสนุก!`;
+  }
+}
+
+async function answer(c){
+  if(!S||S.phase!=='answering')return;
+  myAnswerQi=S.qi;show('vSent');$('sentMsg').textContent='รอเพื่อนๆ ตอบ…';
+  try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+  try{const r=await post('/api/answer',{id:pid,qi:S.qi,c});if(!r.ok){const d=await r.json().catch(()=>({}));$('sentMsg').textContent=d.error||'ส่งไม่สำเร็จ'}}
+  catch(e){myAnswerQi=-1;$('sentMsg').textContent='ส่งไม่สำเร็จ ลองกดใหม่';setTimeout(render,800)}
+}
+
+// กลับเข้าเกมอัตโนมัติถ้าเคยเข้าร่วมแล้ว
+if(pname){post('/api/join',{id:pid,name:pname}).then(r=>r.json()).then(d=>{if(d.ok){pname=d.name;joined=true;$('nameTag').textContent=pname;connect()}}).catch(()=>{})}
+show('vJoin');
+}
+</script>
+</body>
+</html>

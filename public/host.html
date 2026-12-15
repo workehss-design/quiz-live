@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz Live - ผู้จัด</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f2fb;--ink:#1b0b3d;--pri:#46178f;--acc:#ffd23f;--card:#fff;--mut:#6b6585;--a0:#e2324d;--a1:#1e6fe0;--a2:#e0a100;--a3:#2c9a20}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Kanit,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;border-radius:10px}
+button{cursor:pointer;border:0}
+input,select,textarea{border:1.5px solid #d8d3ea;background:#fff;color:var(--ink);padding:9px 12px;font-size:16px;min-height:44px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--pri);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:26px;line-height:1.1}
+header a{color:#fff;background:rgba(255,255,255,.15);padding:8px 14px;border-radius:10px;text-decoration:none;font-size:15px}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:20px}
+.card{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(40,10,100,.06)}
+.card h2{margin:0 0 12px;font-size:22px}
+.btn{background:#ece8f7;color:var(--ink);padding:10px 16px;min-height:44px;font-weight:600}
+.pri{background:var(--pri);color:#fff}
+.go{background:var(--acc);color:var(--ink);font-size:24px;font-weight:800;min-height:64px;padding:12px 28px}
+.warn{background:#fde4e8;color:#a3001b}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#login{max-width:420px;margin:60px auto}
+#msg{min-height:1.4em;font-weight:600}
+.ok{color:#2c7a20}.bad{color:#a3001b}
+</style>
+<header><h1>Quiz Live · ผู้จัด</h1><div class="row"><a href="/screen" target="_blank" rel="noopener">เปิดจอใหญ่ ↗</a><a href="/" target="_blank" rel="noopener">หน้าผู้เล่น ↗</a></div></header>
+
+<div class="wrap">
+  <div class="card" id="login">
+    <h2>เข้าสู่ระบบผู้จัด</h2>
+    <div class="row"><input id="key" type="password" placeholder="รหัสผู้จัด" style="flex:1"><button class="btn pri" id="bLogin" type="button">เข้าสู่ระบบ</button></div>
+    <p id="lMsg" class="bad"></p>
+  </div>
+
+<style>
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+@media(max-width:640px){.ctl{grid-template-columns:minmax(0,1fr)}}
+.stat{display:flex;gap:24px;flex-wrap:wrap}
+.stat div b{display:block;font-size:30px;line-height:1.1;color:var(--pri)}
+.stat div span{color:var(--mut);font-size:14px}
+#phaseText{font-size:20px;font-weight:600}
+</style>
+  <div class="card" id="control" hidden>
+    <h2>ควบคุมเกม</h2>
+    <div class="ctl">
+      <div>
+        <div id="phaseText">-</div>
+        <div class="stat"><div><b id="sCount">0</b><span>ผู้เล่น</span></div><div><b id="sAns">-</b><span>ตอบแล้ว</span></div><div><b id="sQ">-</b><span>ข้อ</span></div></div>
+      </div>
+      <button class="go" id="bNext" type="button">เริ่มเกม ▶</button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="bEnd" type="button">จบเกม แสดงผู้ชนะ</button>
+      <button class="btn" id="bRestart" type="button">เล่นใหม่ (เก็บผู้เล่น ล้างคะแนน)</button>
+      <button class="btn warn" id="bClearP" type="button">ล้างผู้เล่นทั้งหมด</button>
+      <a class="btn" id="bCsv" href="#" style="text-decoration:none;display:inline-flex;align-items:center">ดาวน์โหลดผล (CSV)</a>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+<style>
+.q{border:1.5px solid #e4dff3;border-radius:14px;padding:14px;display:grid;gap:10px;margin-bottom:14px}
+.qtop{display:flex;gap:10px;align-items:center}
+.qtop b{background:var(--pri);color:#fff;border-radius:8px;padding:2px 10px;flex:none}
+.qtop textarea{flex:1;min-height:52px;resize:vertical}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;align-items:center;gap:8px;border-left:8px solid;border-radius:10px;padding-left:6px}
+.opt input[type=text]{flex:1}
+.opt label{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--mut);white-space:nowrap;min-height:44px;cursor:pointer}
+.opt input[type=radio]{width:22px;height:22px;min-height:0;accent-color:#2c9a20}
+.o0{border-color:var(--a0)}.o1{border-color:var(--a1)}.o2{border-color:var(--a2)}.o3{border-color:var(--a3)}
+.qbot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qbot .sp{flex:1}
+.ico{background:#ece8f7;min-width:44px;min-height:44px;padding:0 10px}
+#saveState{font-size:14px;color:var(--mut)}
+textarea#bulk{width:100%;min-height:140px;font-family:ui-monospace,monospace;font-size:14px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+</style>
+  <div class="card" id="editor" hidden>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">ชุดคำถาม</h2>
+      <span id="saveState"></span>
+    </div>
+    <div class="row" style="margin-bottom:14px"><input id="title" placeholder="ชื่อควิซ" style="flex:1" maxlength="80"></div>
+    <div id="qs"></div>
+    <div class="row">
+      <button class="btn" id="bAdd" type="button">+ เพิ่มคำถาม</button>
+      <button class="btn pri" id="bSave" type="button">บันทึกขึ้นเซิร์ฟเวอร์</button>
+      <button class="btn" id="bExport" type="button">ส่งออกไฟล์ (.json)</button>
+      <label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">นำเข้าไฟล์ (.json)<input type="file" id="fImport" accept=".json,application/json" hidden></label>
+    </div>
+    <details style="margin-top:14px">
+      <summary>วางคำถามหลายข้อพร้อมกัน (จาก Excel)</summary>
+      <p style="color:var(--mut);margin:4px 0 8px">คัดลอกจาก Excel 7 คอลัมน์: คำถาม | ตัวเลือก1 | ตัวเลือก2 | ตัวเลือก3 | ตัวเลือก4 | ข้อที่ถูก (1-4) | วินาที</p>
+      <textarea id="bulk" placeholder="ดาวเคราะห์ใหญ่สุด?	โลก	พฤหัส	เสาร์	อังคาร	2	20"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn pri" id="bBulk" type="button">เพิ่มคำถามจากข้อความ</button><span id="bulkMsg"></span></div>
+    </details>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let KEY='';try{KEY=sessionStorage.getItem('qzKey')||''}catch(e){}
+$('key').value=KEY;
+const api=(u,o={})=>fetch(u,{...o,headers:{'Content-Type':'application/json','X-Key':KEY,...(o.headers||{})}});
+
+let quiz={title:'',questions:[]};
+const LS='qzQuizDraft';
+
+async function login(){
+  KEY=$('key').value;
+  const r=await api('/api/host/check').catch(()=>null);
+  if(!r||!r.ok){$('lMsg').textContent='รหัสผู้จัดไม่ถูกต้อง';return}
+  try{sessionStorage.setItem('qzKey',KEY)}catch(e){}
+  $('login').hidden=true;$('control').hidden=false;$('editor').hidden=false;
+  $('bCsv').href='/api/results.csv?key='+encodeURIComponent(KEY);
+  await loadQuiz();connect();
+}
+$('bLogin').onclick=login;$('key').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+if(KEY)login();
+
+// ---------- ชุดคำถาม ----------
+async function loadQuiz(){
+  let server=null;try{server=await api('/api/quiz').then(r=>r.json())}catch(e){}
+  let draft=null;try{draft=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+  const serverEmpty=!server||!server.questions||!server.questions.length||/\(ตัวอย่าง\)/.test(server.title||'');
+  if(draft&&draft.questions&&draft.questions.length){
+    // เซิร์ฟเวอร์รีสตาร์ตแล้วคำถามหาย -> อัปโหลดชุดที่เก็บในเครื่องนี้คืนให้อัตโนมัติ
+    if(serverEmpty&&draft.pushedAt){quiz=draft;render();await save(true);return}
+    if((draft.savedAt||0)>(draft.pushedAt||0)){quiz=draft;render();$('saveState').textContent='มีร่างที่ยังไม่บันทึกขึ้นเซิร์ฟเวอร์';return}
+  }
+  quiz=server||{title:'ควิซ',questions:[]};render();
+}
+function blank(){return{q:'',choices:['','','',''],correct:0,time:20}}
+function render(){
+  $('title').value=quiz.title||'';
+  $('qs').innerHTML=quiz.questions.map((q,i)=>`<div class="q" data-i="${i}">
+    <div class="qtop"><b>${i+1}</b><textarea data-f="q" placeholder="พิมพ์คำถาม" maxlength="240">${esc(q.q)}</textarea></div>
+    <div class="opts">${[0,1,2,3].map(j=>`<div class="opt o${j}"><input type="text" data-f="c${j}" value="${esc(q.choices[j]||'')}" placeholder="ตัวเลือก ${j+1}${j>1?' (ไม่ใส่ก็ได้)':''}" maxlength="90"><label><input type="radio" name="ok${i}" data-f="ok" value="${j}" ${q.correct===j?'checked':''}>ถูก</label></div>`).join('')}</div>
+    <div class="qbot"><select data-f="time" aria-label="เวลา">${[5,10,15,20,30,45,60,90,120].map(t=>`<option value="${t}" ${q.time===t?'selected':''}>${t} วินาที</option>`).join('')}</select>
+      <span class="sp"></span>
+      <button class="ico" data-a="up" type="button" aria-label="เลื่อนขึ้น">↑</button><button class="ico" data-a="down" type="button" aria-label="เลื่อนลง">↓</button>
+      <button class="ico" data-a="dup" type="button">ทำสำเนา</button><button class="ico" data-a="del" type="button" style="color:#a3001b">ลบ</button></div>
+  </div>`).join('')||'<p style="color:var(--mut)">ยังไม่มีคำถาม กด "+ เพิ่มคำถาม"</p>';
+}
+function draftSave(){quiz.savedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(quiz))}catch(e){}$('saveState').textContent='มีการแก้ไขที่ยังไม่บันทึก'}
+$('title').addEventListener('input',()=>{quiz.title=$('title').value;draftSave()});
+$('qs').addEventListener('input',e=>{
+  const box=e.target.closest('.q');if(!box)return;const q=quiz.questions[+box.dataset.i];const f=e.target.dataset.f;
+  if(f==='q')q.q=e.target.value;else if(f&&f[0]==='c'&&f.length===2)q.choices[+f[1]]=e.target.value;else if(f==='ok')q.correct=+e.target.value;else if(f==='time')q.time=+e.target.value;
+  draftSave();
+});
+$('qs').addEventListener('click',e=>{
+  const a=e.target.dataset.a;if(!a)return;const i=+e.target.closest('.q').dataset.i;const Q=quiz.questions;
+  if(a==='up'&&i>0)[Q[i-1],Q[i]]=[Q[i],Q[i-1]];
+  if(a==='down'&&i<Q.length-1)[Q[i+1],Q[i]]=[Q[i],Q[i+1]];
+  if(a==='dup')Q.splice(i+1,0,JSON.parse(JSON.stringify(Q[i])));
+  if(a==='del'){if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='ยืนยันลบ?';setTimeout(()=>{e.target.dataset.sure='';e.target.textContent='ลบ'},3000);return}Q.splice(i,1)}
+  render();draftSave();
+});
+$('bAdd').onclick=()=>{quiz.questions.push(blank());render();draftSave();const t=document.querySelectorAll('#qs textarea');t[t.length-1]&&t[t.length-1].focus()};
+
+async function save(silent){
+  const bad=quiz.questions.findIndex(q=>!q.q.trim()||q.choices.filter(c=>c.trim()).length<2||!q.choices[q.correct].trim());
+  if(bad>=0){$('saveState').textContent=`ข้อ ${bad+1}: ต้องมีคำถาม อย่างน้อย 2 ตัวเลือก และตัวเลือกที่ถูกต้องห้ามว่าง`;$('saveState').className='bad';return}
+  const r=await api('/api/quiz',{method:'POST',body:JSON.stringify({title:quiz.title,questions:quiz.questions})}).catch(()=>null);
+  const d=r?await r.json().catch(()=>({})):{};
+  if(r&&r.ok){quiz.pushedAt=Date.now();quiz.savedAt=quiz.savedAt||quiz.pushedAt;if(quiz.savedAt>quiz.pushedAt)quiz.savedAt=quiz.pushedAt;try{localStorage.setItem(LS,JSON.stringify(quiz))}catch(e){}$('saveState').textContent=`บันทึกแล้ว ${d.count} ข้อ`;$('saveState').className='ok'}
+  else{$('saveState').textContent=(d.error||'บันทึกไม่สำเร็จ');$('saveState').className='bad'}
+}
+$('bSave').onclick=()=>save(false);
+
+$('bExport').onclick=()=>{
+  const blob=new Blob([JSON.stringify({title:quiz.title,questions:quiz.questions},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(quiz.title||'quiz').replace(/[^\p{L}\p{N} _-]/gu,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+$('fImport').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.questions))throw 0;quiz={title:d.title||'ควิซ',questions:d.questions.map(q=>({q:String(q.q||''),choices:[0,1,2,3].map(i=>String((q.choices||[])[i]||'')),correct:+q.correct||0,time:+q.time||20}))};render();draftSave();$('saveState').textContent='นำเข้าแล้ว กด "บันทึกขึ้นเซิร์ฟเวอร์"'}
+  catch(err){$('saveState').textContent='ไฟล์ไม่ถูกต้อง';$('saveState').className='bad'}
+  e.target.value='';
+};
+$('bBulk').onclick=()=>{
+  const lines=$('bulk').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;
+  for(const l of lines){const c=l.split('\t');if(c.length<3)continue;
+    const ok=Math.max(1,Math.min(4,parseInt(c[5])||1))-1;
+    quiz.questions.push({q:c[0],choices:[c[1]||'',c[2]||'',c[3]||'',c[4]||''],correct:ok,time:Math.max(5,Math.min(120,parseInt(c[6])||20))});n++}
+  render();draftSave();$('bulkMsg').textContent=n?`เพิ่ม ${n} ข้อแล้ว อย่าลืมกดบันทึก`:'ไม่พบข้อมูล (ต้องแยกคอลัมน์ด้วย Tab)';if(n)$('bulk').value='';
+};
+
+// ---------- ควบคุม ----------
+const PH={lobby:'ห้องรอ: ผู้เล่นกำลังเข้าร่วม',ready:'กำลังแสดงคำถาม',answering:'กำลังให้ตอบ',reveal:'เฉลยคำตอบ',leaderboard:'กระดานคะแนน',final:'จบเกม'};
+let S=null;
+function connect(){
+  const es=new EventSource('/api/events?role=host');
+  es.onmessage=e=>{try{S=JSON.parse(e.data).s;renderCtl()}catch(err){}};
+  es.onerror=()=>{es.close();setTimeout(connect,2000)};
+}
+function renderCtl(){
+  const s=S;$('phaseText').textContent=PH[s.phase]||s.phase;$('sCount').textContent=s.count;
+  $('sAns').textContent=(s.phase==='answering'||s.phase==='ready')?`${s.answered}/${s.count}`:'-';
+  $('sQ').textContent=s.qi>=0?`${Math.min(s.qi+1,s.total)}/${s.total}`:`0/${s.total}`;
+  const last=s.qi+1>=s.total;
+  const lbl={lobby:'เริ่มเกม ▶',ready:'เฉลยเลย ⏭',answering:'เฉลยเลย ⏭',reveal:'ดูกระดานคะแนน ▶',leaderboard:last?'ประกาศผู้ชนะ 🏆':'ข้อต่อไป ▶',final:'จบแล้ว'};
+  $('bNext').textContent=lbl[s.phase];$('bNext').disabled=s.phase==='final';
+  $('editor').style.opacity=(s.phase==='lobby'||s.phase==='final')?1:.5;
+}
+async function host(action){
+  $('msg').textContent='';$('msg').className='';
+  const r=await api('/api/host',{method:'POST',body:JSON.stringify({action})}).catch(()=>null);
+  if(!r||!r.ok){const d=r?await r.json().catch(()=>({})):{};$('msg').textContent=d.error||'ทำไม่สำเร็จ';$('msg').className='bad'}
+}
+$('bNext').onclick=()=>host('next');
+function confirmBtn(btn,action,label){btn.onclick=()=>{if(btn.dataset.sure!=='1'){btn.dataset.sure='1';const t=btn.textContent;btn.textContent='กดอีกครั้งเพื่อยืนยัน';setTimeout(()=>{btn.dataset.sure='';btn.textContent=t},3500);return}btn.dataset.sure='';btn.textContent=label;host(action)}}
+confirmBtn($('bEnd'),'end','จบเกม แสดงผู้ชนะ');
+confirmBtn($('bRestart'),'restart','เล่นใหม่ (เก็บผู้เล่น ล้างคะแนน)');
+confirmBtn($('bClearP'),'clearPlayers','ล้างผู้เล่นทั้งหมด');
+}
+</script>
+</body>
+</html>
