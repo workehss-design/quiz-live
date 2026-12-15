@@ -117,6 +117,45 @@ function flushScreens() {
 }
 setInterval(() => { for (const res of conns.keys()) res.write(': ping\n\n'); }, 20000);
 
+// ---------- ผู้เล่นทดสอบ (บอท) ----------
+const BOT_NAMES = ['ต้น','ฝน','บอส','มิว','เบลล์','ฟ้า','โอ๊ต','แนน','บีม','อาร์ม','กิ๊ฟ','ตูน','ปาล์ม','น้ำ','เจมส์','ข้าวหอม','มะปราง','กาย','โบ๊ท','ปุ๊ก','แพร','ภูมิ','ไอซ์','จูน','เต้','หมิว','พลอย','ต่อ','นัท','แบม'];
+let botTimers = [];
+function addBots(n) {
+  const taken = new Set(Object.values(players).map(x => x.name));
+  let made = 0, i = 0;
+  while (made < n && Object.keys(players).length < MAX_PLAYERS) {
+    i++;
+    let name = BOT_NAMES[i % BOT_NAMES.length] + ' ' + Math.ceil(i / BOT_NAMES.length);
+    if (taken.has(name)) continue;
+    taken.add(name);
+    const id = 'bot_' + Math.random().toString(36).slice(2, 10);
+    players[id] = { name, av: cleanAv(null), score: 0, streak: 0, rank: 0, prevRank: 0, last: null, joinedAt: Date.now() + made, bot: true, skill: .35 + Math.random() * .55 };
+    made++;
+  }
+  broadcast();
+  return made;
+}
+function removeBots() {
+  for (const id of Object.keys(players)) if (players[id].bot) { delete players[id]; delete answers[id]; }
+  broadcast();
+}
+function botsAnswer() {
+  botTimers.forEach(clearTimeout); botTimers = [];
+  const q = curQ(), T = q.time * 1000, qi = game.qi;
+  const valid = q.choices.map((c, i) => c ? i : -1).filter(i => i >= 0);
+  for (const [id, p] of Object.entries(players)) {
+    if (!p.bot || Math.random() < .04) continue; // บางตัวไม่ทันตอบ
+    const delay = 600 + Math.pow(Math.random(), 1.6) * T * .9;
+    botTimers.push(setTimeout(() => {
+      if (game.phase !== 'answering' || game.qi !== qi || answers[id] || !players[id]) return;
+      const c = Math.random() < p.skill ? q.correct : valid[Math.floor(Math.random() * valid.length)];
+      answers[id] = { c, t: Math.max(0, Date.now() - game.startAt) };
+      if (Object.keys(answers).length >= Object.keys(players).length) setTimer(400, doReveal);
+      else broadcast(true);
+    }, delay));
+  }
+}
+
 // ---------- จังหวะเกม ----------
 function setTimer(ms, fn) { clearTimeout(timer); timer = setTimeout(fn, ms); }
 
@@ -128,7 +167,7 @@ function startQuestion(i) {
   game.startAt = game.readyAt + READY_MS;
   game.endAt = game.startAt + q.time * 1000;
   game.phase = 'ready';
-  setTimer(READY_MS, () => { game.phase = 'answering'; broadcast(); setTimer(q.time * 1000 + 300, doReveal); });
+  setTimer(READY_MS, () => { game.phase = 'answering'; broadcast(); botsAnswer(); setTimer(q.time * 1000 + 300, doReveal); });
   broadcast();
 }
 
@@ -278,6 +317,12 @@ http.createServer(async (req, res) => {
     const d = await body(req) || {};
     if (d.action === 'next') { const e = next(); if (e) return json(res, 409, { error: e }); }
     else if (d.action === 'end') showFinal();
+    else if (d.action === 'bots') {
+      if (game.phase !== 'lobby') return json(res, 409, { error: 'เพิ่มผู้เล่นทดสอบได้เฉพาะตอนอยู่ห้องรอ' });
+      const n = addBots(Math.max(1, Math.min(400, Math.floor(+d.n || 250))));
+      return json(res, 200, { ok: true, added: n });
+    }
+    else if (d.action === 'removeBots') removeBots();
     else if (d.action === 'restart') {
       clearTimeout(timer);
       for (const pl of Object.values(players)) Object.assign(pl, { score: 0, streak: 0, rank: 0, prevRank: 0, last: null });

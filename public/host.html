@@ -63,6 +63,8 @@ header a{color:#fff;background:rgba(255,255,255,.15);padding:8px 14px;border-rad
       <button class="btn" id="bEnd" type="button">จบเกม แสดงผู้ชนะ</button>
       <button class="btn" id="bRestart" type="button">เล่นใหม่ (เก็บผู้เล่น ล้างคะแนน)</button>
       <button class="btn warn" id="bClearP" type="button">ล้างผู้เล่นทั้งหมด</button>
+      <button class="btn" id="bBots" type="button">🤖 เพิ่มผู้เล่นทดสอบ 250 คน</button>
+      <button class="btn" id="bNoBots" type="button">ลบผู้เล่นทดสอบ</button>
       <a class="btn" id="bCsv" href="#" style="text-decoration:none;display:inline-flex;align-items:center">ดาวน์โหลดผล (CSV)</a>
     </div>
     <div id="msg"></div>
@@ -224,6 +226,9 @@ async function host(action){
   if(!r||!r.ok){const d=r?await r.json().catch(()=>({})):{};$('msg').textContent=d.error||'ทำไม่สำเร็จ';$('msg').className='bad'}
 }
 $('bNext').onclick=()=>host('next');
+$('bBots').onclick=async()=>{const r=await api('/api/host',{method:'POST',body:JSON.stringify({action:'bots',n:250})}).catch(()=>null);const d=r?await r.json().catch(()=>({})):{};
+  $('msg').textContent=r&&r.ok?`เพิ่มผู้เล่นทดสอบ ${d.added} คนแล้ว`:(d.error||'ทำไม่สำเร็จ');$('msg').className=r&&r.ok?'ok':'bad'};
+$('bNoBots').onclick=()=>host('removeBots');
 function confirmBtn(btn,action,label){btn.onclick=()=>{if(btn.dataset.sure!=='1'){btn.dataset.sure='1';const t=btn.textContent;btn.textContent='กดอีกครั้งเพื่อยืนยัน';setTimeout(()=>{btn.dataset.sure='';btn.textContent=t},3500);return}btn.dataset.sure='';btn.textContent=label;host(action)}}
 confirmBtn($('bEnd'),'end','จบเกม แสดงผู้ชนะ');
 confirmBtn($('bRestart'),'restart','เล่นใหม่ (เก็บผู้เล่น ล้างคะแนน)');
