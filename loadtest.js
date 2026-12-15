@@ -62,14 +62,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (const p of players) p.onPhase = s => {
     if (s.phase === 'answering') {
       setTimeout(async () => {
-        const r = await post('/api/answer', { id: p.id, qi: s.qi, c: Math.floor(Math.random() * 4) });
+        const q = s.q, k = q.choices ? q.choices.filter(Boolean).length : 0, rnd = n => Math.floor(Math.random() * n);
+        const v = q.type === 'multi' ? [rnd(k)] : q.type === 'order' ? [...Array(q.choices.length).keys()].sort(() => Math.random() - .5) : q.type === 'text' ? 'โตเกียว' : q.type === 'slider' ? q.min + Math.random() * (q.max - q.min) : rnd(k);
+        const r = await post('/api/answer', { id: p.id, qi: s.qi, v, x2: Math.random() < .1 });
         ansTimes.push(r.ms);
         if (r.code !== 200) p.ansErr = r.body;
       }, 300 + Math.random() * 3000);
     }
   };
 
-  for (let q = 0; q < 2; q++) {
+  const NQ = +process.argv[5] || 8;
+  for (let q = 0; q < NQ; q++) {
     ansTimes.length = 0;
     t0 = Date.now();
     await host('next'); // -> ready
@@ -82,13 +85,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     console.log(`ข้อ ${q + 1}: ส่งคำตอบ ${ansTimes.length}/${N}, ผิดพลาด ${errs}, เวลาตอบกลับ median ${ansTimes[ansTimes.length >> 1]} ms, p95 ${ansTimes[Math.floor(ansTimes.length * .95)]} ms; ทุกคนเห็นเฉลยภายใน ${Date.now() - t0} ms`);
     const withRank = players.filter(p => p.me && p.me.rank > 0).length;
     console.log(`   ผู้เล่นที่ได้อันดับส่วนตัว: ${withRank}/${N}`);
+    if (q === NQ - 1) break;
     await host('next'); // leaderboard
     await sleep(500);
     console.log(`   เห็นกระดานคะแนน: ${phaseSeen['leaderboard' + q] || 0}/${N}`);
     players.forEach(p => p.ansErr = null);
   }
   await host('end'); await sleep(500);
-  console.log(`เห็นหน้าผู้ชนะ: ${phaseSeen['final' + 1] || 0}/${N}`);
+  console.log(`เห็นหน้าผู้ชนะ: ${phaseSeen['final' + (NQ - 1)] || 0}/${N}`);
   const top = players.map(p => p.me).filter(Boolean).sort((a, b) => a.rank - b.rank).slice(0, 3);
   console.log('Top 3:', top.map(m => `${m.rank}.${m.name} ${m.score}`).join(' | '));
   await host('clearPlayers');
