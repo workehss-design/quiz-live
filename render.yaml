@@ -5,4 +5,4 @@ services:
     plan: free
     buildCommand: echo "no build"
     startCommand: node server.js
-    healthCheckPath: /healthz
+    healthCheckPath: /health

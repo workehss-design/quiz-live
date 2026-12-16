@@ -1,8 +1,8 @@
 {
-  "name": "quiz-live",
+  "name": "bingo-itd",
   "version": "1.0.0",
-  "description": "Quiz Live - เกมตอบคำถามแบบ realtime",
+  "description": "BINGO งานเลี้ยง: สแกน QR รับการ์ดบิงโกบนมือถือ จอใหญ่โชว์เลขแบบ realtime รองรับ 250+ คน",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "loadtest": "node loadtest.js" },
+  "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" }
 }
