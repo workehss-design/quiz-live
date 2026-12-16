@@ -2,8 +2,7 @@
 // ================= BINGO ITD: 75-ball bingo for 250+ phones =================
 const http = require('http'), crypto = require('crypto'), os = require('os'), fs = require('fs'), path = require('path');
 
-const COLS = ['B', 'I', 'N', 'G', 'O'];
-const letter = n => COLS[Math.floor((n - 1) / 15)];
+const { THEMES, lab } = require('./public/themes.js');
 const LINES = [];
 for (let r = 0; r < 5; r++) LINES.push([0, 1, 2, 3, 4].map(c => r * 5 + c));
 for (let c = 0; c < 5; c++) LINES.push([0, 1, 2, 3, 4].map(r => r * 5 + c));
@@ -27,24 +26,26 @@ class Bingo {
   constructor(toPhone, toHost) {
     this.toPhone = toPhone; this.toHost = toHost;
     this.players = new Map(); this.next = 1; this.ver = 0; this.dirty = true; this.bots = 0;
-    this.title = 'BINGO งานเลี้ยงปีใหม่';
+    this.title = 'BINGO งานเลี้ยงปีใหม่'; this.theme = 'num'; this.mode = 'manual'; // manual = ผู้เล่นแตะการ์ดเอง
     this.newGame();
     setInterval(() => this.beat(), 250);
   }
   static clean(s, n = 18) { return String(s ?? '').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim().slice(0, n); }
-  static card() { // B 1-15, I 16-30, N 31-45 (centre free), G 46-60, O 61-75
+  get N() { return THEMES[this.theme].n; }
+  card() { // ตัวเลข: B 1-15, I 16-30, N 31-45 (กลาง FREE), G 46-60, O 61-75 · ธีมอื่น: สุ่ม 24 จากทั้งหมด
     const card = Array(25).fill(0);
+    if (this.theme !== 'num') { const pool = [...Array(this.N).keys()].map(i => i + 1); for (let i = 0; i < 25; i++) if (i !== 12) card[i] = pool.splice(rnd(pool.length), 1)[0]; return card; }
     for (let c = 0; c < 5; c++) {
       const pool = [...Array(15).keys()].map(i => c * 15 + i + 1);
       for (let r = 0; r < 5; r++) { if (c === 2 && r === 2) continue; card[r * 5 + c] = pool.splice(rnd(pool.length), 1)[0]; }
     }
     return card;
   }
-  freshCard() { const used = new Set([...this.players.values()].map(p => p.card.join())); let c; do c = Bingo.card(); while (used.has(c.join())); return c; }
+  freshCard() { const used = new Set([...this.players.values()].filter(p => p.card).map(p => p.card.join())); let c; do c = this.card(); while (used.has(c.join())); return c; }
   newGame() { // keeps players, gives everyone a new card
     this.called = []; this.set = new Set(); this.round = 1; this.pattern = this.pattern || 'line'; this.need = this.need || 1;
     this.winners = []; this.lastWin = []; this.phase = 'lobby'; this.auto = 0; this.autoAt = 0; this.lastAt = 0;
-    for (const p of this.players.values()) { p.card = this.freshCard(); p.won = 0; p.miss = 25; }
+    for (const p of this.players.values()) p.card = null; for (const p of this.players.values()) { p.card = this.freshCard(); p.won = 0; p.miss = 25; p.marks = new Set(); }
     this.dirty = true;
   }
   // ---------- players ----------
@@ -53,7 +54,7 @@ class Bingo {
     name = Bingo.clean(name);
     if (!p) {
       if (!name || this.players.size >= 1000) return null;
-      p = { id: this.next++, name, token: crypto.randomBytes(16).toString('hex'), card: this.freshCard(), won: 0, miss: 25 };
+      p = { id: this.next++, name, token: crypto.randomBytes(16).toString('hex'), card: this.freshCard(), won: 0, miss: 25, marks: new Set() };
       this.players.set(p.id, p); this.scoreOne(p);
     } else if (name && this.phase === 'lobby') p.name = name;
     p.on = true; this.dirty = true; return p;
@@ -68,7 +69,7 @@ class Bingo {
   removeBots() { for (const [id, p] of this.players) if (p.bot) this.players.delete(id); this.winners = this.winners.filter(w => this.players.has(w.id)); this.dirty = true; this.tell(); }
   resetPlayers() { const ids = [...this.players.keys()]; for (const id of ids) { this.toPhone(id, { t: 'kicked' }); this.unbind(id); } this.players.clear(); this.next = 1; this.bots = 0; this.newGame(); this.tell(); }
   // ---------- scoring ----------
-  marked(p, i) { return i === 12 || this.set.has(p.card[i]); }
+  marked(p, i) { return i === 12 || (this.mode === 'auto' ? this.set.has(p.card[i]) : p.marks.has(i)); }
   missing(p, pat = this.pattern) {
     const P = PATTERNS[pat], cnt = cells => cells.reduce((a, i) => a + (this.marked(p, i) ? 0 : 1), 0);
     if (P.lines === 1) return Math.min(...LINES.map(cnt));
@@ -77,12 +78,13 @@ class Bingo {
   }
   scoreOne(p) { p.miss = this.missing(p); }
   // ---------- calling numbers ----------
-  canCall() { return this.phase === 'play' && this.called.length < 75; }
-  draw() { if (!this.canCall()) return; const left = []; for (let n = 1; n <= 75; n++) if (!this.set.has(n)) left.push(n); this.call(left[rnd(left.length)], 'draw'); }
-  pick(n) { n = Math.round(+n); if (!this.canCall() || !(n >= 1 && n <= 75) || this.set.has(n)) return; this.call(n, 'pick'); }
+  canCall() { return this.phase === 'play' && this.called.length < this.N; }
+  draw() { if (!this.canCall() || Date.now() - this.lastAt < 1900) return; const left = []; for (let n = 1; n <= this.N; n++) if (!this.set.has(n)) left.push(n); this.call(left[rnd(left.length)], 'draw'); }
+  pick(n) { n = Math.round(+n); if (!this.canCall() || Date.now() - this.lastAt < 800 || !(n >= 1 && n <= this.N) || this.set.has(n)) return; this.call(n, 'pick'); }
   call(n, how) {
     this.called.push(n); this.set.add(n); this.lastAt = Date.now(); this.how = how; this.lastWin = [];
     const roundWins = this.winners.filter(w => w.round === this.round).length;
+    if (this.mode === 'manual') { this.botsMark(n); if (this.auto) this.autoAt = Date.now() + this.auto * 1000; return this.tell(); }
     for (const p of this.players.values()) {
       p.miss = p.won ? p.miss : this.missing(p);
       if (!p.won && p.miss === 0) { p.won = this.round; const w = { id: p.id, name: p.name, round: this.round, pattern: this.pattern, ball: n, nth: this.called.length, at: new Date().toISOString() }; this.winners.push(w); this.lastWin.push(w); }
@@ -91,10 +93,33 @@ class Bingo {
     else if (this.auto) this.autoAt = Date.now() + this.auto * 1000;
     this.tell();
   }
+  // ---------- ผู้เล่นแตะการ์ดเอง แล้วกด BINGO ----------
+  mark(id, i) {
+    const p = this.players.get(id); i = Math.round(+i);
+    if (!p || this.mode !== 'manual' || !['play', 'win'].includes(this.phase) || !(i >= 0 && i < 25) || i === 12 || p.marks.has(i) || !this.set.has(p.card[i])) return false;
+    p.marks.add(i); if (!p.won) p.miss = this.missing(p); this.nearDirty = true; return true;
+  }
+  unmark(id, i) { const p = this.players.get(id); if (!p || this.mode !== 'manual' || !p.marks.has(+i)) return; p.marks.delete(+i); if (!p.won) p.miss = this.missing(p); this.nearDirty = true; }
+  claim(id) {
+    const p = this.players.get(id);
+    if (!p || this.mode !== 'manual' || p.won || this.missing(p) !== 0) return 'no';
+    if (!['play', 'win'].includes(this.phase) || (this.phase === 'win' && this.roundDone)) return 'late';
+    const roundWins = this.winners.filter(w => w.round === this.round).length;
+    if (this.phase !== 'win') this.lastWin = [];
+    p.won = this.round; const w = { id: p.id, name: p.name, round: this.round, pattern: this.pattern, ball: this.called[this.called.length - 1] || 0, nth: this.called.length, at: new Date().toISOString() };
+    this.winners.push(w); this.lastWin.push(w); this.phase = 'win'; this.roundDone = roundWins + 1 >= this.need; this.autoAt = 0; this.tell(); return 'ok';
+  }
+  botsMark(n) { // บอทค่อยๆ หาแล้วแตะ 1.5-7 วิ, ครบแล้วกด BINGO
+    for (const p of this.players.values()) {
+      if (!p.bot) continue; const i = p.card.indexOf(n); if (i < 0) continue;
+      setTimeout(() => { if (this.set.has(n) && this.mark(p.id, i) && !p.won && p.miss === 0) setTimeout(() => this.claim(p.id), 400 + Math.random() * 1600); }, 1500 + Math.random() * 5500);
+    }
+  }
   undo() {
     if (!this.called.length || !['play', 'win'].includes(this.phase)) return;
-    const n = this.called.pop(); this.set.delete(n);
-    const back = this.winners.filter(w => w.ball === n && w.nth === this.called.length + 1);
+    const n = this.called.pop(); this.set.delete(n); this.lastAt = 0;
+    for (const p of this.players.values()) { const i = p.card.indexOf(n); if (i >= 0) p.marks.delete(i); }
+    const back = this.winners.filter(w => w.nth === this.called.length + 1 && w.round === this.round);
     for (const w of back) { const p = this.players.get(w.id); if (p) p.won = 0; }
     this.winners = this.winners.filter(w => !back.includes(w)); this.lastWin = []; this.phase = 'play';
     for (const p of this.players.values()) if (!p.won) p.miss = this.missing(p);
@@ -108,46 +133,49 @@ class Bingo {
     if (this.phase === 'win' || this.winners.some(w => w.round === this.round)) this.round++;
     this.phase = 'play'; this.lastWin = []; this.roundDone = false;
     for (const p of this.players.values()) if (!p.won) p.miss = this.missing(p);
-    // someone may already have the new pattern from earlier numbers
-    const now = [...this.players.values()].filter(p => !p.won && p.miss === 0);
+    // someone may already have the new pattern (โหมดติดให้อัตโนมัติเท่านั้น; โหมดแตะเองต้องกด BINGO เอง)
+    const now = this.mode === 'auto' ? [...this.players.values()].filter(p => !p.won && p.miss === 0) : [];
     if (now.length) { for (const p of now) { p.won = this.round; const w = { id: p.id, name: p.name, round: this.round, pattern: this.pattern, ball: this.called[this.called.length - 1] || 0, nth: this.called.length, at: new Date().toISOString() }; this.winners.push(w); this.lastWin.push(w); } this.phase = 'win'; this.roundDone = now.length >= this.need; }
     this.tell();
   }
-  setup(pat, need) { if (this.phase !== 'lobby') return this.nextRound(pat, need); if (PATTERNS[pat]) this.pattern = pat; this.need = Math.max(1, Math.min(20, Math.round(+need) || this.need)); for (const p of this.players.values()) p.miss = this.missing(p); this.tell(); }
-  setAuto(sec) { this.auto = [0, 5, 8, 12, 20].includes(+sec) ? +sec : 0; this.autoAt = this.auto && this.phase === 'play' ? Date.now() + 1500 : 0; this.tell(); }
+  setup(pat, need, theme, mode) { if (this.phase !== 'lobby') return this.nextRound(pat, need);
+    if (mode === 'auto' || mode === 'manual') this.mode = mode;
+    if (THEMES[theme] && theme !== this.theme) { this.theme = theme; this.newGame(); } if (PATTERNS[pat]) this.pattern = pat; this.need = Math.max(1, Math.min(20, Math.round(+need) || this.need)); for (const p of this.players.values()) p.miss = this.missing(p); this.tell(); }
+  setAuto(sec) { this.auto = [0, 10, 15, 20, 30].includes(+sec) ? +sec : 0; this.autoAt = this.auto && this.phase === 'play' ? Date.now() + 1500 : 0; this.tell(); }
   beat() {
     const now = Date.now(); this.k = (this.k || 0) + 1;
     if (this.dirty && this.k % 2 === 0) { this.dirty = false; this.toHost(this.list()); }
     if (this.auto && this.autoAt && this.phase === 'play' && now >= this.autoAt) { this.autoAt = 0; this.draw(); if (this.phase === 'play' && this.auto) this.autoAt = Date.now() + this.auto * 1000; }
-    if (this.phase === 'play' && this.called.length >= 75) this.auto = 0;
+    if (this.phase === 'play' && this.called.length >= this.N) this.auto = 0;
+    if (this.nearDirty && this.k % 4 === 0) { this.nearDirty = false; const [n1, n2] = this.near(); this.toHost({ t: 'near', near1: n1, near2: n2 }); }
   }
   // ---------- what each screen sees ----------
   pat() { const P = PATTERNS[this.pattern]; return { key: this.pattern, name: P.name, hint: P.hint, cells: P.cells || null, lines: P.lines || 0 }; }
   near() { let n1 = 0, n2 = 0; for (const p of this.players.values()) if (!p.won) { if (p.miss === 1) n1++; else if (p.miss === 2) n2++; } return [n1, n2]; }
   phoneState(p) {
-    return { t: 'phase', phase: this.phase, ver: this.ver, round: this.round, pat: this.pat(), need: this.need, called: this.called, how: this.how, card: p.card, miss: p.miss, won: p.won,
-      lastWin: this.lastWin.map(w => w.name), roundDone: !!this.roundDone, n: this.players.size };
+    return { t: 'phase', phase: this.phase, ver: this.ver, theme: this.theme, mode: this.mode, marks: [...p.marks], round: this.round, pat: this.pat(), need: this.need, called: this.called, how: this.how, card: p.card, miss: p.miss, won: p.won,
+      lastWin: this.lastWin.map(w => w.name), winSeq: this.winSeq || 0, roundDone: !!this.roundDone, n: this.players.size };
   }
   hostState() {
     const [n1, n2] = this.near();
-    return { t: 'phase', phase: this.phase, ver: this.ver, title: this.title, round: this.round, pat: this.pat(), pats: Object.fromEntries(Object.entries(PATTERNS).map(([k, v]) => [k, { name: v.name, hint: v.hint, cells: v.cells || null, lines: v.lines || 0 }])),
+    return { t: 'phase', phase: this.phase, ver: this.ver, title: this.title, theme: this.theme, mode: this.mode, N: this.N, themes: Object.fromEntries(Object.entries(THEMES).map(([k, v]) => [k, { name: v.name, icon: v.icon }])), round: this.round, pat: this.pat(), pats: Object.fromEntries(Object.entries(PATTERNS).map(([k, v]) => [k, { name: v.name, hint: v.hint, cells: v.cells || null, lines: v.lines || 0 }])),
       need: this.need, called: this.called, how: this.how, auto: this.auto, autoAt: this.autoAt ? this.autoAt - Date.now() : 0, n: this.players.size, on: [...this.players.values()].filter(p => p.on).length, near1: n1, near2: n2,
-      winners: this.winners, lastWin: this.lastWin.map(w => ({ ...w, card: this.players.get(w.id)?.card })), roundDone: !!this.roundDone };
+      winners: this.winners, winSeq: this.winSeq || 0, lastWin: this.lastWin.map(w => { const p = this.players.get(w.id); return { ...w, card: p?.card, marks: p ? [...p.marks] : [] }; }), roundDone: !!this.roundDone };
   }
   list() { return { t: 'players', list: [...this.players.values()].map(p => [p.id, p.name, p.on ? 1 : 0, p.won, p.bot ? 1 : 0]) }; }
-  tell() { this.ver++; this.dirty = true; this.toHost(this.hostState()); for (const p of this.players.values()) if (p.on && !p.bot) this.toPhone(p.id, this.phoneState(p)); }
+  tell() { if (this.lastWin.length && (this.lastWin !== this._lw || this.lastWin.length !== this._lwn)) { this._lw = this.lastWin; this._lwn = this.lastWin.length; this.winSeq = (this.winSeq || 0) + 1; } this.ver++; this.dirty = true; this.toHost(this.hostState()); for (const p of this.players.values()) if (p.on && !p.bot) this.toPhone(p.id, this.phoneState(p)); }
   hello(p) { this.toPhone(p.id, { t: 'me', id: p.id, name: p.name, token: p.token }); this.toPhone(p.id, this.phoneState(p)); }
   // ---------- backup (Render Free forgets everything on restart) ----------
   dump() {
-    return { v: 1, next: this.next, bots: this.bots, phase: this.phase, called: this.called, round: this.round, pattern: this.pattern, need: this.need, roundDone: !!this.roundDone, how: this.how,
-      winners: this.winners, lastWin: this.lastWin, players: [...this.players.values()].map(({ id, name, token, card, won, bot }) => ({ id, name, token, card, won, bot })) };
+    return { v: 2, theme: this.theme, mode: this.mode, next: this.next, bots: this.bots, phase: this.phase, called: this.called, round: this.round, pattern: this.pattern, need: this.need, roundDone: !!this.roundDone, how: this.how,
+      winners: this.winners, lastWin: this.lastWin, players: [...this.players.values()].map(({ id, name, token, card, won, bot, marks }) => ({ id, name, token, card, won, bot, marks: [...marks] })) };
   }
   restore(d) {
     if (!d || !Array.isArray(d.players) || !Array.isArray(d.called)) return false;
-    this.players.clear();
-    for (const x of d.players) if (Number.isInteger(x.id) && x.token && Array.isArray(x.card) && x.card.length === 25) this.players.set(x.id, { ...x, on: !!x.bot, miss: 25 });
+    this.players.clear(); if (THEMES[d.theme]) this.theme = d.theme; if (d.mode === 'auto' || d.mode === 'manual') this.mode = d.mode;
+    for (const x of d.players) if (Number.isInteger(x.id) && x.token && Array.isArray(x.card) && x.card.length === 25) this.players.set(x.id, { ...x, marks: new Set(Array.isArray(x.marks) ? x.marks : []), on: !!x.bot, miss: 25 });
     this.next = Math.max(d.next || 1, ...[...this.players.keys()].map(k => k + 1)); this.bots = d.bots || 0;
-    this.called = d.called.filter(n => Number.isInteger(n) && n >= 1 && n <= 75); this.set = new Set(this.called);
+    this.called = d.called.filter(n => Number.isInteger(n) && n >= 1 && n <= this.N); this.set = new Set(this.called);
     this.round = d.round || 1; this.pattern = PATTERNS[d.pattern] ? d.pattern : 'line'; this.need = d.need || 1; this.roundDone = !!d.roundDone; this.how = d.how;
     this.winners = Array.isArray(d.winners) ? d.winners : []; this.lastWin = Array.isArray(d.lastWin) ? d.lastWin : [];
     this.phase = ['lobby', 'play', 'win'].includes(d.phase) ? d.phase : 'lobby'; this.auto = 0; this.autoAt = 0;
@@ -156,7 +184,7 @@ class Bingo {
   }
   csv() {
     const safe = s => '"' + String(s).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
-    return '﻿รอบ,รูปแบบ,ชื่อ,เลขที่ทำให้บิงโก,เรียกไปแล้ว (ลูก),เวลา\r\n' + this.winners.map(w => [w.round, safe(PATTERNS[w.pattern]?.name || w.pattern), safe(w.name), letter(w.ball || 1) + w.ball, w.nth, w.at].join(',')).join('\r\n');
+    return '﻿รอบ,รูปแบบ,ชื่อ,เลขล่าสุดตอนบิงโก,เรียกไปแล้ว (ลูก),เวลา\r\n' + this.winners.map(w => [w.round, safe(PATTERNS[w.pattern]?.name || w.pattern), safe(w.name), safe(w.ball ? lab(this.theme, w.ball).short : '-'), w.nth, w.at].join(',')).join('\r\n');
   }
 }
 // QR code maker: QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT license, http://www.d-project.com/
@@ -1453,6 +1481,7 @@ const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname;
   if (p === '/') return page(res, 'phone.html');
   if (p === '/health' || p === '/healthz') return res.end('ok');
+  if (p === '/themes.js') return page(res, 'themes.js');
   if (['/screen', '/caller', '/qr', '/winners.csv', '/api/backup', '/api/restore'].includes(p)) {
     if (!okKey(u.searchParams.get('key'))) {
       if (p.startsWith('/api')) return json(res, 403, { error: 'รหัสผู้จัดไม่ถูกต้อง' });
@@ -1526,7 +1555,7 @@ server.on('upgrade', (req, sock) => {
       if (m.t === 'undo' && v) game.undo();
       if (m.t === 'cont' && v) game.cont();
       if (m.t === 'round') game.nextRound(m.pat, m.need);
-      if (m.t === 'setup') game.setup(m.pat, m.need);
+      if (m.t === 'setup') game.setup(m.pat, m.need, m.theme, m.mode);
       if (m.t === 'auto') game.setAuto(m.sec);
       if (m.t === 'newgame') { game.newGame(); game.tell(); }
       if (m.t === 'bots') game.addBots(m.n);
@@ -1545,6 +1574,9 @@ server.on('upgrade', (req, sock) => {
         if (old && old !== c) old.s.destroy();
         game.hello(p);
       }
+      if (c.id && phones.get(c.id) === c && m.t === 'mark') { if (game.mark(c.id, m.i)) c.send({ t: 'marked', i: +m.i, miss: game.players.get(c.id).miss }); else c.send({ t: 'nomark', i: +m.i }); }
+      if (c.id && phones.get(c.id) === c && m.t === 'unmark') { game.unmark(c.id, m.i); c.send({ t: 'marked', i: -1, miss: game.players.get(c.id)?.miss }); }
+      if (c.id && phones.get(c.id) === c && m.t === 'bingo') { const r = game.claim(c.id); if (r !== 'ok') c.send({ t: 'claim', r }); }
       if (c.id && phones.get(c.id) === c && m.t === 'name' && game.phase === 'lobby') { const p = game.players.get(c.id), n = Bingo.clean(m.name); if (p && n) { p.name = n; game.dirty = true; game.hello(p); } }
     };
     c.onclose = () => { all.delete(c); if (c.id && phones.get(c.id) === c) { phones.delete(c.id); game.leave(c.id); } };

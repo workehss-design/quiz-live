@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#11131a"><title>รีโมตเรียกเลข · BINGO</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="/themes.js"></script>
 <style>
 :root{--ink:#11131a;--b:#ff3d6e;--i:#ff7a1a;--n:#f5b400;--g:#00a884;--o:#5b5bf7;--bg:#f4f1ea}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -17,6 +18,8 @@ button{font:inherit;border:none;cursor:pointer}
 #wins{margin-top:10px;background:var(--g);color:#fff;border-radius:18px;padding:10px 14px;font-weight:600;font-size:17px}
 #grid{margin-top:12px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 #grid .L{height:40px;border-radius:12px;color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800}
+#grid.th{grid-template-columns:repeat(4,1fr)}#grid.th .n{height:58px;flex-direction:column;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1.1;gap:2px}#grid.th .n .e{font-size:22px}#grid.th .n img{height:18px;border-radius:2px}
+#ball .e{font-size:34px}#ball .t{font-size:11px;font-weight:600;max-width:64px;text-align:center}#ball img{width:46px;border-radius:3px}
 #grid .n{height:44px;border-radius:12px;background:#fff;display:grid;place-items:center;font-size:19px;font-weight:600}
 #grid .n.on{color:#fff;opacity:.85}
 #grid .n.last{outline:3px solid var(--ink);outline-offset:-3px;opacity:1}
@@ -48,31 +51,32 @@ button{font:inherit;border:none;cursor:pointer}
 <div id="confirm" class="ov" hidden><div class="sheet"><h2>ประกาศเลขนี้?</h2><div class="big2" id="cb"><small></small><span></span></div><div class="row2"><button data-x>ยกเลิก</button><button class="go" id="cgo">ประกาศเลข</button></div></div></div>
 <div id="dround" class="ov" hidden><div class="sheet"><h2 id="rt">เลือกรูปแบบ</h2><div id="rp"></div><p style="text-align:center;color:#6b6f7c;margin:8px 0">จำนวนผู้ชนะในรอบนี้</p><div class="chips" id="rn"></div><div class="row2"><button data-x>ยกเลิก</button><button class="go" id="rgo">ตกลง</button></div></div></div>
 <div id="dsure" class="ov" hidden><div class="sheet"><h2>ย้อนเลขล่าสุด?</h2><p style="text-align:center;color:#6b6f7c">เลขล่าสุดจะถูกเอาออก ถ้ามีคนบิงโกจากเลขนี้จะยกเลิกด้วย</p><div class="row2"><button data-x>ยกเลิก</button><button class="go" id="sgo" style="background:var(--b)">ย้อนเลข</button></div></div></div>
-<script>
+<script>addEventListener('error',e=>{if(e.target&&e.target.tagName==='IMG')e.target.remove()},true);
 const $=id=>document.getElementById(id),mk=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
-const key=new URLSearchParams(location.search).get('key')||'',COL=['#ff3d6e','#ff7a1a','#f5b400','#00a884','#5b5bf7'],L='BINGO',let_=n=>L[Math.floor((n-1)/15)],col=n=>COL[Math.floor((n-1)/15)];
-let st={phase:'',called:[],ver:0},send=()=>{},pend=0,rp='line',rn=1,lastLen=-1;
-const g=$('grid');[...L].forEach((x,i)=>{const h=mk('div',x,'L');h.style.background=COL[i];g.append(h)});
-for(let r=0;r<15;r++)for(let c=0;c<5;c++){const n=c*15+r+1,e=mk('button',n,'n');e.id='n'+n;e.onclick=()=>{if(st.phase!=='play'||st.called.includes(n))return;pend=n;const b=$('cb');b.style.background=col(n);b.firstChild.textContent=let_(n);b.lastChild.textContent=n;$('confirm').hidden=false};g.append(e)}
+const key=new URLSearchParams(location.search).get('key')||'',COL=['#ff3d6e','#ff7a1a','#f5b400','#00a884','#5b5bf7'],L='BINGO';let TH_='',gridOf='';const LB=n=>lab(TH_,n),col=n=>LB(n).c;
+let st={phase:'',called:[],ver:0},send=()=>{},pend=0,rp='line',rn=1,lastLen=-1,lastTap=0;
+const g=$('grid');function cell(n){const e=mk('button',null,'n');e.id='n'+n;const x=LB(n);if(TH_==='num')e.textContent=n;else if(x.e)e.append(mk('span',x.e,'e'),mk('span',x.t));else if(x.img){const i=new Image();i.src=x.img;e.append(i,mk('span',x.t))}else e.textContent=x.t;
+ e.onclick=()=>{if(st.phase!=='play'||st.called.includes(n))return;pend=n;const b=$('cb');b.style.background=col(n);b.firstChild.textContent=TH_==='num'?x.k:(x.e||'');b.lastChild.textContent=TH_==='num'?n:x.t;b.lastChild.style.fontSize=TH_==='num'?'':'26px';$('confirm').hidden=false};return e}
+function buildGrid(th,N){if(gridOf===th)return;gridOf=TH_=th;g.replaceChildren();if(th==='num'){g.className='';[...L].forEach((x,i)=>{const h=mk('div',x,'L');h.style.background=COL[i];g.append(h)});for(let r=0;r<15;r++)for(let c=0;c<5;c++)g.append(cell(c*15+r+1))}else{g.className='th';for(let n=1;n<=N;n++)g.append(cell(n))}}
 function mini(p){const m=mk('div',null,'mini');for(let i=0;i<25;i++)m.append(mk('i',null,(p.cells?p.cells.includes(i):p.lines===2?(i>=0&&i<5)||(i>=10&&i<15):i>=10&&i<15)?'y':''));return m}
-function render(m){st=m;const set=new Set(m.called),last=m.called[m.called.length-1],ph=m.phase;
-  const b=$('ball');if(last){b.style.background=col(last);b.firstChild.textContent=let_(last);b.lastChild.textContent=last}
+function render(m){st=m;buildGrid(m.theme,m.N);const set=new Set(m.called),last=m.called[m.called.length-1],ph=m.phase;
+  const b=$('ball');if(last){const x=LB(last);b.style.background=x.c;b.replaceChildren();if(TH_==='num')b.append(mk('small',x.k),mk('span',last));else if(x.e)b.append(mk('span',x.e,'e'),mk('span',x.t,'t'));else if(x.img){const i=new Image();i.src=x.img;b.append(i,mk('span',x.t,'t'))}else b.append(mk('span',x.t,'t'))}
   if(m.called.length!==lastLen){if(lastLen>=0&&m.called.length>lastLen){b.classList.remove('pop');b.offsetWidth;b.classList.add('pop');navigator.vibrate&&navigator.vibrate(30)}lastLen=m.called.length}
   $('ph').textContent=ph==='lobby'?`รอเริ่มเกม · ${m.pat.name}`:`รอบที่ ${m.round} · ${m.pat.name}`;
-  $('nums').textContent=`ผู้เล่น ${m.n} · เรียกแล้ว ${m.called.length}/75 · อีก 1 ตัว ${m.near1} คน · ได้รางวัล ${m.winners.length}`;
-  for(let n=1;n<=75;n++){const e=$('n'+n),on=set.has(n);e.classList.toggle('on',on);e.style.background=on?col(n):'';e.classList.toggle('last',n===last)}
+  $('nums').textContent=`${m.themes[m.theme].icon} ${m.themes[m.theme].name} · ผู้เล่น ${m.n} · เรียกแล้ว ${m.called.length}/${m.N} · อีก 1 ช่อง ${m.near1} คน · ได้รางวัล ${m.winners.length}`;
+  for(let n=1;n<=m.N;n++){const e=$('n'+n);if(!e)continue;const on=set.has(n);e.classList.toggle('on',on);e.style.background=on?col(n):'';e.classList.toggle('last',n===last)}
   const w=$('wins');if(ph==='win'&&m.lastWin.length){w.hidden=false;w.textContent='🎉 บิงโก! '+m.lastWin.slice(0,8).map(x=>x.name).join(', ')+(m.lastWin.length>8?` และอีก ${m.lastWin.length-8} คน`:'')}else w.hidden=true;
-  const mb=$('main');mb.disabled=false;mb.textContent=ph==='lobby'?`▶ เริ่มเกม (${m.on} คน)`:ph==='play'?'🎲 สุ่มเลข':m.roundDone?'🎯 รอบต่อไป':'▶ เรียกเลขต่อ';if(ph==='lobby'&&!m.on)mb.disabled=true;if(ph==='play'&&m.called.length>=75)mb.disabled=true;
+  const mb=$('main');mb.disabled=false;mb.textContent=ph==='lobby'?`▶ เริ่มเกม (${m.on} คน)`:ph==='play'?'🎲 สุ่ม':m.roundDone?'🎯 รอบต่อไป':'▶ เรียกเลขต่อ';if(ph==='lobby'&&!m.on)mb.disabled=true;if(ph==='play'&&(m.called.length>=m.N||Date.now()-lastTap<2000))mb.disabled=true;
   $('undo').disabled=!m.called.length||ph==='lobby';$('lab').hidden=ph!=='play'}
 function openRound(){rp=st.pat.key;rn=st.need;$('rt').textContent=st.phase==='lobby'?'ตั้งค่ารอบแรก':'รูปแบบรอบต่อไป';const d=()=>{$('rp').replaceChildren(...Object.entries(st.pats).map(([k,p])=>{const b=mk('button',null,'pat'+(k===rp?' on':''));const t=mk('div');t.append(mk('b',p.name),mk('small',p.hint));b.append(mini(p),t);b.onclick=()=>{rp=k;d()};return b}));$('rn').replaceChildren(...[1,2,3,5,10].map(n=>{const c=mk('button',n+' คน','chip'+(n===rn?' on':''));c.onclick=()=>{rn=n;d()};return c}))};d();$('dround').hidden=false}
 $('rgo').onclick=()=>{$('dround').hidden=true;send({t:st.phase==='lobby'?'setup':'round',pat:rp,need:rn})};
-$('main').onclick=()=>{const ph=st.phase;if(ph==='lobby')send({t:'start'});else if(ph==='play')send({t:'draw',ver:st.ver});else if(ph==='win')st.roundDone?openRound():send({t:'cont',ver:st.ver})};
+$('main').onclick=()=>{const ph=st.phase;if(ph==='lobby')send({t:'start'});else if(ph==='play'){if(Date.now()-lastTap<2000)return;lastTap=Date.now();$('main').disabled=true;setTimeout(()=>{if(st.phase==='play')$('main').disabled=st.called.length>=st.N},2000);send({t:'draw',ver:st.ver})}else if(ph==='win')st.roundDone?openRound():send({t:'cont',ver:st.ver})};
 $('cgo').onclick=()=>{$('confirm').hidden=true;send({t:'pick',n:pend,ver:st.ver})};
 $('undo').onclick=()=>$('dsure').hidden=false;$('sgo').onclick=()=>{$('dsure').hidden=true;send({t:'undo',ver:st.ver})};
 $('round').onclick=openRound;
 document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('.ov').hidden=true);
 function connect(){const w=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?key='+encodeURIComponent(key));send=m=>w.readyState===1&&w.send(JSON.stringify(m));
-  w.onopen=()=>$('off').hidden=true;w.onclose=()=>{$('off').hidden=false;setTimeout(connect,1000)};w.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='phase')render(m)}}
+  w.onopen=()=>$('off').hidden=true;w.onclose=()=>{$('off').hidden=false;setTimeout(connect,1000)};w.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='phase')render(m);if(m.t==='near'&&st.n!=null){st.near1=m.near1}}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{if($('off').hidden===false)connect()},300)});
 connect();
 </script></body></html>
